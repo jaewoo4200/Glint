@@ -1,22 +1,80 @@
-<p align="center"><img src="screens/icon.png" alt="" width="92"></p>
-
-<h1 align="center">Glint</h1>
+<h1 align="center"><img src="screens/icon.png" alt="" width="42" align="absmiddle"> Glint</h1>
 
 <p align="center">Mac에서 공간을 많이 차지하는 파일을 찾고, 어떤 사본을 남길지 직접 고르세요.</p>
 
 <p align="center">
-  <strong>0.1.0 Beta 1 · Apple Silicon · macOS 26 이상</strong><br>
-  <a href="https://github.com/jaewoo4200/Glint/releases/download/v0.1.0-beta.1/Glint-0.1.0-beta.1-arm64.zip"><strong>베타 ZIP 다운로드</strong></a> ·
-  <a href="https://github.com/jaewoo4200/Glint/releases/tag/v0.1.0-beta.1">릴리스 노트</a> ·
-  <a href="https://github.com/jaewoo4200/Glint/issues/new">피드백 보내기</a>
+  <a href="https://github.com/jaewoo4200/Glint/releases/download/v0.1.0-beta.1/Glint-0.1.0-beta.1-arm64.zip"><strong>Glint 0.1.0 Beta 1 다운로드 (ZIP · 8.7 MB)</strong></a><br>
+  Apple Silicon · macOS 26 이상 · <a href="https://github.com/jaewoo4200/Glint/releases/tag/v0.1.0-beta.1">릴리스 노트</a> · <a href="#처음-써-보기">기능 둘러보기</a> · <a href="https://github.com/jaewoo4200/Glint/issues/new">피드백 보내기</a>
 </p>
 
-> [!IMPORTANT]
-> 이 베타는 임시 서명(ad hoc)으로 배포합니다. Developer ID 서명과 Apple 공증을 받지 않아 macOS가 실행을 차단할 수 있습니다. 처음에는 별도 테스트 계정에서 사본으로 사용해 보세요.
+## 설치와 확인
 
-![공간 지도에서 다운로드 폴더를 살펴보고 두 파일을 선택한 모습](screens/space-map.png)
+> [!IMPORTANT]
+> 이 베타는 임시 서명(ad hoc)을 사용하며 Developer ID 서명과 Apple 공증을 받지 않았습니다. **처음 실행할 때 Mac이 Glint를 차단할 수 있습니다.** 이 저장소에서 직접 다운로드했고 Glint를 신뢰할 때만 아래 안내를 따라 주세요.
+
+터미널 없이 설치할 수 있습니다. 스크린샷은 macOS 26의 영어 화면이며, 설명에는 한국어와 영어 버튼 이름을 함께 적었습니다.
+
+### 1. 내 Mac을 확인하고 ZIP 받기
+
+화면 왼쪽 위 **Apple 메뉴() → 이 Mac에 관하여**를 여세요. ‘칩’에 Apple M2 같은 Apple 칩 이름이 표시되고 macOS 버전이 26 이상이면 [Glint 설치 파일 받기](https://github.com/jaewoo4200/Glint/releases/download/v0.1.0-beta.1/Glint-0.1.0-beta.1-arm64.zip)를 클릭하세요. Intel Mac은 이 베타를 실행할 수 없습니다.
+
+<details>
+<summary>선택 사항 · 받은 ZIP이 게시된 파일과 일치하는지 확인하기</summary>
+
+ZIP을 열기 전에 [SHA256SUMS.txt](https://github.com/jaewoo4200/Glint/releases/download/v0.1.0-beta.1/SHA256SUMS.txt)를 ZIP과 같은 폴더에 받으세요. 파일 이름을 바꾸지 않은 상태에서 해당 폴더의 터미널을 열고 아래 명령을 실행하세요.
+
+```sh
+shasum -a 256 -c SHA256SUMS.txt
+```
+
+ZIP 이름 옆에 `OK`가 표시되면 게시된 파일과 일치합니다. 일치하지 않으면 설치를 중단하세요. 이 검사는 Apple의 개발자 인증이나 공증을 대신하지 않습니다.
+
+</details>
+
+### 2. 압축을 풀고 응용 프로그램으로 옮기기
+
+1. 화면 아래나 옆에 있는 Dock에서 파란색 웃는 얼굴 **Finder**를 클릭하고 왼쪽 <strong>다운로드(Downloads)</strong>를 여세요.
+2. `Glint-0.1.0-beta.1-arm64.zip`을 두 번 클릭하세요. 이미 **Glint** 아이콘이 보이면 압축이 풀린 상태입니다.
+3. 아래 화면처럼 **Glint.app**을 선택한 뒤 마우스로 끌어 왼쪽 **응용 프로그램(Applications)** 폴더에 놓으세요. Mac 설정에 따라 이름이 **Glint**로만 보일 수 있습니다.
+
+<img src="screens/install/finder.png" width="920" alt="Finder 왼쪽의 Applications와 Downloads, 오른쪽의 ZIP과 그 아래 파란색으로 선택한 Glint.app">
+
+<strong>응용 프로그램이 안 보이나요?</strong> Glint 아이콘을 한 번 클릭하고 <kbd>⌘</kbd> + <kbd>C</kbd>로 복사하세요. Finder 상단 메뉴 **이동 → 응용 프로그램**을 연 뒤 <kbd>⌘</kbd> + <kbd>V</kbd>로 붙여 넣으세요.
+
+### 3. Glint를 열고 첫 경고 확인하기
+
+**응용 프로그램** 폴더에서 **Glint**를 두 번 클릭하세요. 앱 창이 열리면 설치가 끝났습니다. [처음 써 보기](#처음-써-보기)로 이동하세요.
+
+아래처럼 Apple이 Glint에 악성 소프트웨어가 없는지 **확인할 수 없다**고 하면, 맨 아래 <strong>완료(Done)</strong>를 누르세요. 위쪽의 파란 버튼 <strong>휴지통으로 이동(Move to Trash)</strong>을 누르면 Glint가 휴지통으로 옮겨집니다.
+
+<img src="screens/install/warning.png" width="260" alt="Glint.app을 열 수 없다는 경고창. 파란색 Move to Trash 버튼 바로 아래에 Done 버튼이 있습니다.">
+
+> [!WARNING]
+> Mac이 **앱이 손상됐다**, **컴퓨터를 손상시킨다** 또는 **악성 소프트웨어를 감지했다**고 경고하면 여기서 멈추세요. 아래 실행 허용 절차를 사용하지 마세요. [Apple의 경고 유형별 안내](https://support.apple.com/ko-kr/102445)를 확인하세요.
+
+### 4. 시스템 설정에서 Glint 찾기
+
+화면 왼쪽 위 <strong>Apple 메뉴() → 시스템 설정(System Settings)</strong>을 여세요. 왼쪽 목록에서 손바닥 아이콘이 있는 <strong>개인정보 보호 및 보안(Privacy & Security)</strong>을 클릭하세요.
+
+<img src="screens/install/privacy.png" width="216" alt="시스템 설정 왼쪽의 손바닥 아이콘과 Privacy &amp; Security 메뉴">
+
+오른쪽 화면을 아래로 내려 <strong>보안(Security)</strong>을 찾으세요. 아래처럼 차단된 앱 이름이 **Glint.app**인지 확인하세요.
+
+<img src="screens/install/open-anyway.png" width="485" alt="Mac이 Glint.app을 차단했다는 문구와 같은 줄 오른쪽에 있는 Open Anyway 버튼">
+
+### 5. Glint만 허용하고 실행하기
+
+1. Glint를 신뢰하는 경우에만 위 화면처럼 **Glint.app** 오른쪽의 <strong>그래도 열기(Open Anyway)</strong>를 클릭하세요. 다른 보안 설정은 바꿀 필요가 없습니다.
+2. 다시 경고가 뜨면 앱 이름을 확인하고 **열기(Open)** 또는 <strong>그래도 열기(Open Anyway)</strong>를 선택하세요. Mac이 인증을 요청하면 Mac 로그인 암호를 입력하거나 Touch ID로 확인하세요.
+3. Glint 창이 나타나면 설치가 끝났습니다. 다음부터는 **응용 프로그램 → Glint**를 두 번 클릭해 여세요.
+
+**‘그래도 열기’가 안 보이나요?** 먼저 응용 프로그램에서 Glint를 한 번 열어 차단 경고를 확인해야 합니다. 버튼은 실행 시도 후 [약 1시간 동안](https://support.apple.com/ko-kr/guide/mac-help/mh40616/mac) 표시됩니다. 시간이 지났다면 3단계부터 다시 시도하세요. 회사나 학교가 관리하는 Mac에서는 실행이 제한될 수 있습니다.
 
 ## 처음 써 보기
+
+처음에는 별도 테스트 계정에서 복사본으로 시험해 보세요. 중요한 파일을 정리하기 전에 휴지통 이동과 복원을 먼저 확인하세요.
+
+![공간 지도에서 다운로드 폴더를 살펴보고 두 파일을 선택한 모습](screens/space-map.png)
 
 1. **공간 지도**에서 폴더를 열어 보세요. 원이 클수록 공간을 많이 차지합니다. 오른쪽 목록에서 크기순으로 확인하고, 낯선 파일은 Finder에서 열어 보세요.
 2. **잡동사니 → 중복**에서 같은 내용의 파일을 비교하세요. 보관할 사본에는 자물쇠가 표시됩니다. **유사 이미지**는 서로 다른 사진일 수 있으니 한 장씩 확인하세요.
@@ -27,12 +85,6 @@
 | ![중복 파일 중 한 사본을 남기고 다른 사본을 선택한 모습](screens/duplicates.png) | ![두 파일이 휴지통으로 이동한 결과와 정리 기록 버튼](screens/moved.png) |
 
 화면에 보이는 파일과 용량은 예시 데이터입니다. 휴지통으로 옮긴 파일은 비우기 전까지 저장 공간을 차지합니다.
-
-## 설치와 확인
-
-1. [앱 ZIP](https://github.com/jaewoo4200/Glint/releases/download/v0.1.0-beta.1/Glint-0.1.0-beta.1-arm64.zip)과 [SHA256SUMS.txt](https://github.com/jaewoo4200/Glint/releases/download/v0.1.0-beta.1/SHA256SUMS.txt)를 같은 폴더에 받으세요. Intel Mac은 지원하지 않습니다.
-2. 해당 폴더에서 터미널을 열고 `shasum -a 256 -c SHA256SUMS.txt`를 실행하세요. 파일 이름 옆에 `OK`가 표시되면 게시한 ZIP과 일치합니다. 이 검사는 Apple의 개발자 인증이나 공증을 대신하지 않습니다.
-3. ZIP을 풀고 `Glint.app`을 응용 프로그램으로 옮겨 실행하세요. 실행이 차단되면 [Apple의 앱 안전 안내](https://support.apple.com/ko-kr/102445)를 먼저 읽어 주세요. 출처와 파일을 신뢰하고 macOS가 해당 옵션을 제공할 때만 **시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기**를 사용하세요. 조직이 관리하는 Mac에서는 실행이 제한될 수 있습니다.
 
 ## 베타에서 알아둘 점
 
