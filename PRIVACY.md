@@ -1,6 +1,8 @@
 # Glint 개인정보 처리 안내
 
-적용 대상은 macOS용 Glint 0.1.0 Beta 2입니다. 스캔과 정리는 Mac에서 실행됩니다. 기본 기능에는 회원 가입이나 AI 키가 필요하지 않습니다.
+[English privacy notice](#english-privacy-notice)
+
+적용 대상은 macOS용 Glint 0.1.0 Beta 3입니다. 스캔과 정리는 Mac에서 실행됩니다. 기본 기능에는 회원 가입이나 AI 키가 필요하지 않습니다.
 
 ## Mac에서 확인하는 정보
 
@@ -16,6 +18,12 @@
 - 설정에서 Glint 제거를 진행할 때 설정과 기록을 함께 없앨지 검토할 수 있습니다. 기록을 없애면 Glint에서 해당 기록에 의존하는 복원을 할 수 없습니다. 휴지통에 옮긴 항목은 휴지통을 비우기 전까지 남습니다. 앱만 Finder로 옮기면 설정과 키가 남을 수 있습니다.
 - Glint는 스캔 결과나 오류 로그를 개발자에게 자동으로 보내지 않습니다.
 
+## 업데이트를 확인하는 경우
+
+자동 확인은 기본적으로 꺼져 있습니다. 설정에서 **지금 업데이트 확인**을 누르거나 **하루 한 번 새 버전 확인**을 켜면 Glint가 GitHub의 공개 릴리스 목록을 요청합니다. 자동 확인은 앱을 열거나 다시 활성화할 때 하루에 한 번까지 시도합니다. GitHub는 접속 IP 등 일반적인 웹 요청 정보를 받습니다. Glint는 파일 목록, 계정, API 키, 정리 기록을 이 요청에 첨부하지 않습니다.
+
+설정과 마지막 확인 시각, 확인한 버전 및 닫은 알림은 Mac에 저장됩니다. 새 버전 링크를 누르면 브라우저에서 GitHub가 열립니다. Glint가 설치 파일을 자동으로 내려받거나 앱을 교체하지 않습니다.
+
 ## 외부 AI 안내를 사용하는 경우
 
 사용자가 질문과 요약을 검토하고 전송하면 선택한 업체(OpenAI 또는 Anthropic)에 질문, 범주별 항목 수와 용량, 모델 ID, 응답을 위한 지시문이 전달됩니다. 사용자 API 키는 인증에 쓰이며 저장을 선택하면 Mac 키체인에 저장됩니다. 키 관리에서 삭제할 수 있습니다.
@@ -27,3 +35,13 @@
 설정의 제보용 정보에는 앱 버전, 빌드 번호와 macOS 버전만 표시됩니다. GitHub 링크를 열면 브라우저에서 GitHub에 접속합니다. 버전 정보나 로그를 자동 첨부하지 않습니다.
 
 [GitHub 이슈](https://github.com/jaewoo4200/Glint/issues/new)는 공개됩니다. 문제 상황을 테스트 파일로 재현하고, 직접 쓰는 글이나 화면에서 개인 파일명, 계정, 경로, 키를 가려 주세요. 제보를 제출하면 내용과 첨부 파일은 GitHub에서 공개적으로 처리됩니다.
+
+## English privacy notice
+
+Glint 0.1.0 Beta 3 scans and cleans on your Mac. Basic features require no account or AI key.
+
+- **Local access.** Depending on the features and permissions you choose, Glint reads file names, paths, sizes, dates, installed apps, processes and login items. Duplicate and photo comparison reads file or image content. Download analysis can check supported browsers’ download records. The optional menu bar can read connected device names and battery status. Full Disk Access is optional. Review permissions in System Settings → Privacy & Security.
+- **Local records.** Settings, exclusions, app caches, recent scan summaries and cleanup records stay on your Mac. Restore records may include original and Trash paths, file identifiers, times and outcomes. History shows 30 days. Older monthly log files can remain on disk. Keep logs private. When removing Glint in Settings, you can choose whether to remove settings and history. Removing records can prevent restoration through Glint. Moving only the app to Trash can leave preferences and keys behind.
+- **Updates.** Automatic checks default to off. Manual checks and optional daily checks on launch or return request the public release list from GitHub. GitHub receives standard connection information such as your IP address. No file lists, account details, API keys or cleanup records are attached. Check times, versions and dismissed notices stay on your Mac. Links open GitHub in a browser. Download and installation are manual.
+- **Optional AI.** After review and confirmation, your chosen provider (OpenAI or Anthropic) receives your question, per-category counts and sizes, model ID and instructions. Glint does not automatically attach file names, paths or contents. Remove sensitive information from questions. Your API key authenticates the request. Saved keys are kept in Keychain and can be deleted in key settings. Provider terms and charges apply.
+- **Support.** Glint does not automatically send scans or error logs to the developer. The support summary shows only the Glint version, build and macOS version. No logs or version information are attached to the GitHub link. [Issues](https://github.com/jaewoo4200/Glint/issues/new) are public. Use test files and redact sensitive details in descriptions and screenshots.
