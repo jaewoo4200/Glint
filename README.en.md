@@ -1,6 +1,6 @@
 # Glint for Mac
 
-[Download Glint 0.1.0 Beta 3 for Apple silicon](https://github.com/jaewoo4200/Glint/releases/download/v0.1.0-beta.3/Glint-0.1.0-beta.3-arm64.zip) · [한국어](README.md) · [Release notes](https://github.com/jaewoo4200/Glint/releases/tag/v0.1.0-beta.3) · [Privacy](PRIVACY.md#english-privacy-notice)
+[Download Glint 0.1.0 Beta 4 for Apple silicon](https://github.com/jaewoo4200/Glint/releases/download/v0.1.0-beta.4/Glint-0.1.0-beta.4-arm64.zip) · [한국어](README.md) · [Release notes](https://github.com/jaewoo4200/Glint/releases/tag/v0.1.0-beta.4) · [Privacy](PRIVACY.md#english-privacy-notice)
 
 Glint helps you see what takes up disk space, compare duplicate files and choose what to keep. You review changes before anything is removed.
 
@@ -10,7 +10,7 @@ Glint helps you see what takes up disk space, compare duplicate files and choose
 > Requires an Apple silicon Mac running macOS 26 or later. This build uses an ad hoc signature. It does not have Developer ID signing or Apple notarization. macOS may block the first launch. Proceed only if you downloaded Glint directly from this repository and trust it.
 
 1. Open **Apple menu → About This Mac** and check the chip and macOS version. Download the Glint ZIP linked above. The automatic Source code archives contain only guides and example images.
-2. Open **Finder → Downloads** and double-click `Glint-0.1.0-beta.3-arm64.zip` if needed. Drag Glint into **Applications**. If upgrading, quit the previous version with **⌘Q** and choose **Replace**. Do not use the uninstall option if you want to keep History. The screenshot shows the first beta as an example.
+2. Open **Finder → Downloads** and double-click `Glint-0.1.0-beta.4-arm64.zip` if needed. Drag Glint into **Applications**. If upgrading, quit the previous version with **⌘Q** and choose **Replace**. Do not use the uninstall option if you want to keep History. The screenshot shows the first beta as an example.
 
 <img src="screens/install/finder.png" width="850" alt="Glint selected in Downloads, with Applications in the Finder sidebar">
 
@@ -37,4 +37,12 @@ Glint helps you see what takes up disk space, compare duplicate files and choose
 - **Cleanup** and **Checkup** show the change in free space on the startup disk. Other apps and macOS may affect this number.
 - Use **Settings → General → Check for updates** to check GitHub. Optional daily checks are off by default. Download and install updates manually.
 
-This beta omits the administrator helper. Some privileged actions are unavailable. Basic scans need no AI key. [Report a problem](https://github.com/jaewoo4200/Glint/issues/new) using a test case with personal details removed. Issues are public.
+## Changes in Beta 4
+
+- **Space Map → Growth → Use this scan** saves one local baseline. Rescan the same location with the same access to compare category estimates and direct folders in both top 64 lists. Classifications such as Xcode, Docker, Python, Node.js and AI models are inferred from folder names. New and missing folders affect totals.
+- **Settings → General** offers Safe, Standard and Advanced for junk in Checkup and Cleanup. Safe moves files to Trash only. Standard allows permanent removal of selected rebuildable caches. Advanced adds cleanup tools and Trash emptying. New installs start in Safe. Explicit prior opt-ins to immediate cache deletion migrate to Standard.
+- Glint protects its last 30 days of Trash moves and blocks Trash emptying if a required monthly log is missing or damaged. This can also happen on fresh installs or at the beginning of a month.
+- Review before/after free space, planned files, removals, Trash and exclusions in **Space & cleanup details**. Search History and review the count before restoring all matching items, including collapsed rows.
+- Choose whether to include beta releases, preview new release notes and use [previous releases](https://github.com/jaewoo4200/Glint/releases) for manual rollback. Older apps may ignore new preferences.
+
+This beta excludes the admin helper, administrator-owned app removal, iCloud Trash, snapshot deletion, forced space recovery and self-removal. Basic scans need no AI key. [Report a problem](https://github.com/jaewoo4200/Glint/issues/new) using a test case with personal details removed. Issues are public.
