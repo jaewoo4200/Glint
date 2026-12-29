@@ -1,0 +1,2 @@
+"NSAppleEventsUsageDescription" = "연결한 편집기에서 문서 상태를 확인하고, 직접 요청하거나 켠 규칙에 따라 저장 또는 닫기를 요청합니다. 관리자 소유 앱을 휴지통으로 옮길 때는 Finder에 요청할 수 있습니다.";
+"NSBluetoothAlwaysUsageDescription" = "메뉴 막대에서 연결된 마우스·키보드·헤드폰의 이름과 배터리를 보여 줘요. 기기에 아무것도 보내지 않아요.";

@@ -1,0 +1,145 @@
+# XcodeGen spec for the Glint app. Generate with `Tools/dev.sh gen`; Glint.xcodeproj is a build product (gitignored).
+# The app target is a thin shell over the local package GlintKit (research/DECISIONS.md D3).
+name: Glint
+
+options:
+  bundleIdPrefix: com.jaewoolee
+  deploymentTarget:
+    macOS: "26.0"
+  developmentLanguage: ko
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    # Same concurrency model as the package targets (Package.swift): MainActor by default in UI code.
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT: YES
+    SWIFT_UPCOMING_FEATURE_INFER_ISOLATED_CONFORMANCES: YES
+    SWIFT_STRICT_CONCURRENCY: complete
+    # Zero warnings: the compiler fails instead of a log someone has to read; dev.sh also fails on any warning.
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    # No sandbox: Full Disk Access cannot lift it, and it blocks other apps' caches and the Trash.
+    ENABLE_APP_SANDBOX: NO
+    # Applied only with a real identity; an ad-hoc signature silently drops it.
+    ENABLE_HARDENED_RUNTIME: YES
+    DEAD_CODE_STRIPPING: YES
+  configs:
+    Release:
+      # Xcode otherwise injects get-task-allow with an Apple Development identity, even in Release.
+      CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+
+fileGroups:
+  - project.yml
+  - Signing.xcconfig
+  - Signing.local.xcconfig.example
+  - Tools
+  - docs
+
+packages:
+  GlintKit:
+    path: GlintKit
+
+targets:
+  # The privileged helper (DECISIONS D8-1): a root daemon launchd starts for one Mach service. Embedded in the app at
+  # Contents/MacOS/GlintHelper with its launchd plist at Contents/Library/LaunchDaemons, registered through
+  # SMAppService.daemon. Signed like the app (same team), hardened, links GlintHelperKit only.
+  GlintHelper:
+    type: tool
+    platform: macOS
+    sources:
+      - path: Helper
+        excludes:
+          - "*.plist"
+    configFiles:
+      Debug: Signing.xcconfig
+      Release: Signing.xcconfig
+    dependencies:
+      - package: GlintKit
+        product: GlintHelperKit
+    settings:
+      base:
+        PRODUCT_NAME: GlintHelper
+        PRODUCT_BUNDLE_IDENTIFIER: com.jaewoolee.Glint.helper
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "12"
+        SKIP_INSTALL: YES
+        # A command-line tool gets no Info.plist by default; an embedded one carries its identifier and version.
+        CREATE_INFOPLIST_SECTION_IN_BINARY: YES
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: GlintHelper
+        ENABLE_HARDENED_RUNTIME: YES
+        # The XPC listener's delegate runs on an XPC queue: the app-wide MainActor default would insert a main-thread
+        # assertion into every callback (it did: libdispatch "Block was expected to execute on queue main-thread").
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+      configs:
+        Release:
+          CODE_SIGN_ENTITLEMENTS: Helper/GlintHelper.Release.entitlements
+
+  Glint:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+      - path: Helper/com.jaewoolee.Glint.helper.plist
+        buildPhase:
+          copyFiles:
+            destination: wrapper
+            subpath: Contents/Library/LaunchDaemons
+    # Signing: ad-hoc by default, Apple Development (Personal Team) when the gitignored Signing.local.xcconfig exists.
+    configFiles:
+      Debug: Signing.xcconfig
+      Release: Signing.xcconfig
+    # The privileged uninstall route asks Finder to move root-owned bundles to the Trash (Finder shows its own
+    # authorisation dialog): Hardened Runtime needs the apple-events entitlement and macOS asks the user once.
+    entitlements:
+      path: App/Glint.entitlements
+      properties:
+        com.apple.security.automation.apple-events: true
+    dependencies:
+      - package: GlintKit
+        product: GlintFeatures
+      - package: GlintKit
+        product: GlintCore
+      - package: GlintKit
+        product: GlintHelperKit
+      - target: GlintHelper
+        embed: true
+        codeSign: true
+        copy:
+          destination: executables
+    settings:
+      base:
+        PRODUCT_NAME: Glint
+        PRODUCT_BUNDLE_IDENTIFIER: com.jaewoolee.Glint
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "12"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Glint
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        INFOPLIST_KEY_NSHumanReadableCopyright: "© 2026 Jaewoo Lee"
+        INFOPLIST_KEY_NSAppleEventsUsageDescription: "연결한 편집기에서 문서 상태를 확인하고, 직접 요청하거나 켠 규칙에 따라 저장 또는 닫기를 요청합니다. 관리자 소유 앱을 휴지통으로 옮길 때는 Finder에 요청할 수 있습니다."
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "메뉴 막대에서 연결된 마우스·키보드·헤드폰의 이름과 배터리를 보여 줘요. 기기에 아무것도 보내지 않아요."
+        # Glacier accent (research/design/DESIGN.md §3): system controls take it from the asset, never from .tint().
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # The app icon (DESIGN.md §10.14, rendered by research/design/icon/render-icon.swift) and the status item glyph.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_PREVIEWS: NO
+
+schemes:
+  Glint:
+    build:
+      targets:
+        Glint: all
+        GlintHelper: all
+    run:
+      config: Debug
+      commandLineArguments:
+        "-GlintFakeData YES": false   # tick in Xcode to run on the fake set on purpose
+    test:
+      config: Debug
+      targets:
+        - package: GlintKit/GlintCoreTests
+        - package: GlintKit/GlintFakesTests
+        - package: GlintKit/GlintFeatureTests

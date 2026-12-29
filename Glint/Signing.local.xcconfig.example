@@ -1,0 +1,4 @@
+// Copy to Signing.local.xcconfig (gitignored) or run Tools/dev.sh signing.
+DEVELOPMENT_TEAM = ABCDE12345
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = Apple Development

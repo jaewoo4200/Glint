@@ -2,7 +2,7 @@
 
 [English privacy notice](#english-privacy-notice)
 
-적용 대상은 macOS용 Glint 0.1.0 Beta 4입니다. 스캔과 정리는 Mac에서 실행됩니다. 기본 기능에는 회원 가입이나 AI 키가 필요하지 않습니다.
+적용 대상은 macOS용 Glint 0.1.0 RC 3입니다. 스캔과 정리는 Mac에서 실행됩니다. 기본 기능에는 회원 가입이나 AI 키가 필요하지 않습니다.
 
 ## Mac에서 확인하는 정보
 
@@ -17,6 +17,12 @@
 - 기록 화면에는 최근 30일이 표시됩니다. 월별 로그는 기본적으로 기한 없이 보관합니다. 30일, 90일 또는 365일을 선택하면 기록 화면을 열 때 해당 기한이 완전히 지난 월별 로그만 영구 삭제합니다. 읽을 수 없거나 작업이 중단된 로그는 남을 수 있습니다. 앱을 Finder로 옮겨도 설정과 키가 남을 수 있습니다.
 - 공간 지도에서 직접 기준을 저장하면 한 개의 비교 기준이 이 Mac에 남습니다. 날짜, 용량, 분류, 누락 건수와 해시로 변환한 비교 식별자를 저장합니다. 원래 이름과 경로는 기준에 저장하지 않습니다. 공간 지도 → 용량 변화 → 기준 지우기에서 삭제할 수 있습니다.
 - Glint는 스캔 결과나 오류 로그를 개발자에게 자동으로 보내지 않습니다.
+
+## 자동화를 사용하는 경우
+
+자동 분류, 문서 자동 저장, 유휴 문서 닫기와 앱 종료는 기본적으로 꺼져 있습니다. 기능에 따라 선택한 폴더의 파일 정보, 앱의 활동 시각, 연결한 편집기의 문서 경로와 변경 여부를 확인합니다. 편집기를 제어하려면 macOS에서 자동화 권한을 요청할 수 있습니다. 규칙을 켜면 앱이 실행 중일 때 파일을 옮기거나 원본 문서에 저장할 수 있습니다. 편집기의 저장 동작은 Glint에서 취소할 수 없습니다.
+
+자동화 설정, 최근 활동 120건과 최근 20회분의 파일 분류 경로 및 복원 정보는 Mac에 보관합니다. 활동 기록을 지워도 분류 취소 정보는 남아 있습니다. [지원 앱과 동작 조건](Glint/docs/automation.md)을 확인하세요.
 
 ## 업데이트를 확인하는 경우
 
@@ -38,11 +44,12 @@
 
 ## English privacy notice
 
-Glint 0.1.0 Beta 4 scans and cleans on your Mac. Basic features require no account or AI key.
+Glint 0.1.0 RC 3 scans and cleans on your Mac. Basic features require no account or AI key.
 
 - **Local access.** Depending on the features and permissions you choose, Glint reads file names, paths, sizes, dates, installed apps, processes and login items. Duplicate and photo comparison reads file or image content. Download analysis can check supported browsers’ download records. The optional menu bar can read connected device names and battery status. Full Disk Access is optional. Review permissions in System Settings → Privacy & Security.
 - **Local records.** Settings, exclusions, app caches, recent scan summaries and cleanup records stay on your Mac. Restore records may include original and Trash paths, file identifiers, times and outcomes. History shows 30 days. Monthly logs are kept indefinitely by default. With a 30, 90 or 365 day retention period, opening History permanently removes whole expired months. Damaged or interrupted logs may remain. Keep logs private. Moving only the app to Trash can leave preferences and keys behind.
 - **Space Map.** Saving a baseline stores one local snapshot with dates, sizes, categories, issue counts and hashed identifiers. Original paths and names are excluded from this snapshot. Delete it in Space Map → Growth → Clear baseline.
+- **Automation.** Automatic filing, saving, closing idle documents and quitting apps are off by default. Glint may inspect file metadata in selected folders, app activity times, document paths and edit status in connected editors. macOS may request Automation permission. Enabled rules can move files and save original documents while Glint runs. Glint cannot undo saves. Automation settings, up to 120 recent events and paths and recovery information for the last 20 filing batches stay on this Mac. Clearing activity does not clear filing undo information.
 - **Updates.** Automatic checks default to off. Manual checks and optional daily checks on launch or return request the public release list from GitHub. GitHub receives standard connection information such as your IP address. No file lists, account details, API keys or cleanup records are attached. Check times, versions and dismissed notices stay on your Mac. Links open GitHub in a browser. Download and installation are manual.
 - **Optional AI.** After review and confirmation, your chosen provider (OpenAI or Anthropic) receives your question, per-category counts and sizes, model ID and instructions. Glint does not automatically attach file names, paths or contents. Remove sensitive information from questions. Your API key authenticates the request. Saved keys are kept in Keychain and can be deleted in key settings. Provider terms and charges apply.
 - **Support.** Glint does not automatically send scans or error logs to the developer. The support summary shows the Glint version, build, macOS version, architecture, cleanup preset, disk access, history and update status. No logs or version information are attached to the GitHub link. [Issues](https://github.com/jaewoo4200/Glint/issues/new) are public. Use test files and redact sensitive details in descriptions and screenshots.

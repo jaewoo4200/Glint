@@ -1,0 +1,2 @@
+"NSAppleEventsUsageDescription" = "Glint checks documents in editors you connect and asks them to save or close documents only on request or under rules you enable. It may ask Finder to move administrator-owned apps to the Trash.";
+"NSBluetoothAlwaysUsageDescription" = "The menu bar shows connected mouse, keyboard and headphone names and batteries. Glint sends nothing to these devices.";

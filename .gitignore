@@ -1,0 +1,9 @@
+.DS_Store
+.build*/
+.swiftpm/
+__pycache__/
+Glint/Signing.local.xcconfig
+Glint/dist/
+Glint/Glint.xcodeproj/
+DerivedData/
+*.xcresult

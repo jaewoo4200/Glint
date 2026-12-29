@@ -1,0 +1,14 @@
+// Code signing for the Glint app target.
+//
+// Default: ad-hoc ("-", Manual), so the project builds on any Mac with no Apple ID. An ad-hoc designated requirement
+// is the cdhash, so macOS forgets Full Disk Access on every rebuild, and Hardened Runtime is not applied.
+//
+// Signing.local.xcconfig (gitignored) switches to the Personal Team's "Apple Development" certificate:
+// run `Tools/dev.sh signing` (reads the keychain) or `Tools/dev.sh signing <TEAMID>`.
+// `#include?` skips a missing file, so the ad-hoc defaults above stand without it.
+
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+
+#include? "Signing.local.xcconfig"
