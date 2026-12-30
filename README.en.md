@@ -56,4 +56,4 @@ This release excludes the admin helper, administrator-owned app removal, iCloud 
 
 ## License
 
-Glint’s original code and documentation are licensed under the [MIT License](LICENSE). The [16 files adapted from Effi](NOTICE.md#effi) are excluded and published with separate permission.
+Glint’s source code and documentation are licensed under the [MIT License](LICENSE), including the [16 files adapted from Effi](NOTICE.md#effi) with the author’s permission.

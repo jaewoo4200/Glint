@@ -2,15 +2,17 @@
 
 Copyright (c) 2026 Jaewoo Lee
 
-Glint 자체 코드와 문서에 [MIT 라이선스](LICENSE)를 적용합니다. MIT 적용 부분은 수정, 상업적 이용, 재배포가 가능합니다. 사본이나 상당 부분을 배포할 때는 저작권 및 허가 고지를 함께 포함하세요.
+Copyright (c) 2026 skjing123-sketch (Effi portions)
 
-Glint’s original code and documentation are licensed under the [MIT License](LICENSE). You may modify, use commercially and redistribute the MIT-covered material. Include the copyright and permission notices in all copies or substantial portions.
+Glint의 소스 코드와 문서는 [MIT 라이선스](LICENSE)로 배포합니다. 수정, 재배포, 상업적 이용이 가능합니다. 사본이나 상당 부분을 배포할 때는 두 저작권 고지와 허가 문구를 함께 포함하세요.
+
+Glint’s source code and documentation are available under the [MIT License](LICENSE). You may modify, redistribute and use the software commercially. Include both copyright notices and the permission notice in all copies or substantial portions.
 
 ## Effi
 
-[skjing123-sketch/Effi v0.1.1](https://github.com/skjing123-sketch/Effi/tree/ffe356750c02ed361103cc93ebf9b52c8e82bb0c)에서 가져와 수정한 파일의 원저작권은 Effi 저자에게 있습니다. 아래 16개 파일은 MIT 적용 범위에서 제외합니다. Effi 저자는 Glint 앱 배포와 수정한 소스 공개를 허락했습니다. 이 파일이나 이를 포함한 앱을 재사용·재배포하려면 원저작자의 허락을 별도로 확인하세요.
+Glint의 자동화 기능은 [skjing123-sketch/Effi v0.1.1](https://github.com/skjing123-sketch/Effi/tree/ffe356750c02ed361103cc93ebf9b52c8e82bb0c)의 구현 파일 11개와 테스트 파일 5개를 바탕으로 만들었습니다. 원저작자의 허락을 받아 아래 16개 파일을 MIT 라이선스로 배포합니다. 이 적용 범위는 Glint에 포함된 버전에 한정되며, Effi 원본 저장소의 라이선스는 변경되지 않습니다.
 
-The original Effi code remains the property of its author. The following 16 files are excluded from the MIT license. The Effi author authorized distribution of Glint and publication of the adapted source. For reuse or redistribution of these files, including as part of a compiled app, check permission separately with the original author.
+With permission from the author of Effi, the 11 implementation files and five test files listed below are distributed under the same MIT License as the rest of Glint. This grant covers the versions included in Glint. The upstream Effi repository retains its own licensing terms.
 
 | 경로 · Directory | 파일 · Files |
 | --- | --- |
@@ -18,8 +20,6 @@ The original Effi code remains the property of its author. The following 16 file
 | [AutomationCore](Glint/GlintKit/AutomationCore) | [Activity.swift](Glint/GlintKit/AutomationCore/Activity.swift), [Documents.swift](Glint/GlintKit/AutomationCore/Documents.swift), [Organization.swift](Glint/GlintKit/AutomationCore/Organization.swift), [Storage.swift](Glint/GlintKit/AutomationCore/Storage.swift) |
 | [Tests/AutomationCoreTests](Glint/GlintKit/Tests/AutomationCoreTests) | [ActivityTests.swift](Glint/GlintKit/Tests/AutomationCoreTests/ActivityTests.swift), [DocumentTests.swift](Glint/GlintKit/Tests/AutomationCoreTests/DocumentTests.swift), [OrganizationTests.swift](Glint/GlintKit/Tests/AutomationCoreTests/OrganizationTests.swift), [StorageTests.swift](Glint/GlintKit/Tests/AutomationCoreTests/StorageTests.swift) |
 | [Tests/AutomationTests](Glint/GlintKit/Tests/AutomationTests) | [ModelTests.swift](Glint/GlintKit/Tests/AutomationTests/ModelTests.swift) |
-
-[Automation/Integration.swift](Glint/GlintKit/Automation/Integration.swift)는 Glint에서 작성한 연결 코드로 MIT를 적용합니다.
 
 ## 참고 자료 · References
 
