@@ -62,7 +62,22 @@ final class StubTools: ToolRunning, Sendable {
         init(running: Bool, quitOutcome: QuitOutcome = .quit, failedBootouts: Set<String> = []) async throws {
             lib = try LibraryFixture()
             log = JSONLDeletionLog(directory: lib.fx.root.appending(path: "logs"))
-            let engine = DisposalEngine(policy: lib.policy, ignoreStore: ignore, log: log)
+            // The launch agent also goes through the engine. Keep it inside the fixture,
+            // even on a Mac with an available system Trash.
+            let agentDirectory = lib.path("home/Library/LaunchAgents")
+            let fixtureTrash = try lib.fx.dir("fixture-trash")
+            let engine = DisposalEngine(policy: lib.policy, ignoreStore: ignore, log: log, trash: { target, staging in
+                guard target.parentPath == agentDirectory, target.leaf == "com.example.alpha.agent.plist"
+                else { return .failure(.trashFailed(code: Int(EPERM))) }
+                let destination = fixtureTrash.appending(path: target.leaf)
+                do {
+                    try FileManager.default.moveItem(at: URL(filePath: agentDirectory).appending(path: target.leaf),
+                                                     to: destination)
+                    return .success(Remover.TrashOutcome(trashedPath: destination.path(percentEncoded: false), stagingName: staging))
+                } catch {
+                    return .failure(.trashFailed(code: (error as NSError).code))
+                }
+            })
             let runningApps = running ? [RunningAppInfo(pid: 77, bundleID: "com.example.alpha", localizedName: "Alpha", bundleURL: lib.alpha.url)] : []
             processes = StubProcesses(running: runningApps, quitOutcome: quitOutcome)
             let agent = lib.path("home/Library/LaunchAgents/com.example.alpha.agent.plist")
@@ -126,7 +141,17 @@ final class StubTools: ToolRunning, Sendable {
         #expect(h.processes.state.withLock { $0.terminated } == [4242])
         let r = try #require(report)
         #expect(r.completedApps == [h.lib.alpha.id] && r.skippedApps.isEmpty)
-        #expect(r.disposal.results.filter { $0.outcome == .removed }.count == h.regenerable.count)
+        #expect(plan.userDisposal.refused.isEmpty)
+        let results = r.disposal.results
+        for result in results {
+            #expect(result.failure == nil)
+            #expect(result.historyWriteFailed != true)
+        }
+        let removed = results.filter { $0.outcome == .removed }.map(\.path)
+        #expect(removed.sorted() == h.regenerable.map(\.id).sorted())
+        #expect(results.filter { $0.outcome == .trashed }.map(\.path) == [agent.id])
+        #expect(h.lib.fx.exists("fixture-trash/com.example.alpha.agent.plist"))
+        #expect(!FileManager.default.fileExists(atPath: agent.id))
         #expect(r.notes == [UninstallToken.openLoginItemsSettings])
         #expect(!h.lib.fx.exists("home/Library/Caches/com.example.alpha"))
         #expect(h.lib.fx.exists("home/Library/Caches/com.example.alpha.beta"))   // Beta's cache untouched
