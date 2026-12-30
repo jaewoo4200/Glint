@@ -7,7 +7,7 @@
   Apple Silicon · macOS 26 이상 · <a href="https://github.com/jaewoo4200/Glint/releases/tag/v0.1.0-rc.3">릴리스 노트</a> · <a href="#처음-써-보기">기능 둘러보기</a> · <a href="https://github.com/jaewoo4200/Glint/issues/new">피드백 보내기</a> · <a href="PRIVACY.md">개인정보 처리 안내</a> · <a href="README.en.md">English guide</a>
 </p>
 
-**처음 설치할 때는 위의 앱 ZIP을 받으세요.** GitHub의 `Source code` 파일은 직접 빌드할 때 사용합니다. [Swift 소스](Glint) · [빌드와 테스트](BUILDING.md) · [RC 3 변경 사항](#rc-3에서-바뀐-점)
+**처음 설치할 때는 위의 앱 ZIP을 받으세요.** GitHub의 `Source code` 파일은 직접 빌드할 때 사용합니다. [Swift 소스](Glint) · [빌드와 테스트](BUILDING.md) · [라이선스](#라이선스) · [RC 3 변경 사항](#rc-3에서-바뀐-점)
 
 ## 설치와 확인
 
@@ -124,6 +124,6 @@ ZIP 이름 옆에 `OK`가 표시되면 게시된 파일과 일치합니다. 일�
 
 [새 이슈](https://github.com/jaewoo4200/Glint/issues/new)에 macOS 버전, Glint 버전, 재현 순서, 기대한 결과와 실제 결과를 알려 주세요. **이슈는 공개됩니다.** 개인 파일명, 경로, 계정 정보, API 키가 보이는 화면이나 로그는 올리지 마세요.
 
-## 소스와 저작권
+## 라이선스
 
-Glint의 자동화에는 [Effi](https://github.com/skjing123-sketch/Effi)의 코드를 저자 허락을 받아 수정해 사용했습니다. [코드 출처와 이용 범위](NOTICE.md)를 확인하세요.
+Glint 자체 코드와 문서에 [MIT 라이선스](LICENSE)를 적용합니다. [Effi 기반 파일 16개](NOTICE.md#effi)는 별도 허락을 받아 공개한 코드로, MIT 적용 대상에서 제외합니다.

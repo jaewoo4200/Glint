@@ -1,6 +1,6 @@
 # Glint for Mac
 
-[Download Glint 0.1.0 RC 3 for Apple silicon](https://github.com/jaewoo4200/Glint/releases/download/v0.1.0-rc.3/Glint-0.1.0-rc.3-arm64.zip) · [한국어](README.md) · [Release notes](https://github.com/jaewoo4200/Glint/releases/tag/v0.1.0-rc.3) · [Privacy](PRIVACY.md#english-privacy-notice)
+[Download Glint 0.1.0 RC 3 for Apple silicon](https://github.com/jaewoo4200/Glint/releases/download/v0.1.0-rc.3/Glint-0.1.0-rc.3-arm64.zip) · [한국어](README.md) · [Release notes](https://github.com/jaewoo4200/Glint/releases/tag/v0.1.0-rc.3) · [Privacy](PRIVACY.md#english-privacy-notice) · [License](#license)
 
 Glint helps you see what takes up disk space, compare duplicate files and choose what to keep. Review cleanup selections before removing files. File and document automation is optional.
 
@@ -53,3 +53,7 @@ Glint helps you see what takes up disk space, compare duplicate files and choose
 - Choose whether to include beta releases, preview new release notes and use [previous releases](https://github.com/jaewoo4200/Glint/releases) for manual rollback. Older apps may ignore new preferences.
 
 This release excludes the admin helper, administrator-owned app removal, iCloud Trash, snapshot deletion, forced space recovery and self-removal. Basic scans need no AI key. [Report a problem](https://github.com/jaewoo4200/Glint/issues/new) using a test case with personal details removed. Issues are public.
+
+## License
+
+Glint’s original code and documentation are licensed under the [MIT License](LICENSE). The [16 files adapted from Effi](NOTICE.md#effi) are excluded and published with separate permission.
