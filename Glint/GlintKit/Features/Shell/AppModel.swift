@@ -7,8 +7,9 @@ import Observation
 /// stores the shell's sheets and windows read (기록, 설정), each created once so their state outlives a sheet.
 @Observable
 public final class AppModel {
+    public var showAutomation = false
     public var selectedModule: Module = .checkup {
-        didSet { if oldValue != selectedModule { moduleDidChange(from: oldValue) } }
+        didSet { showAutomation = false; if oldValue != selectedModule { moduleDidChange(from: oldValue) } }
     }
     public let services: Services
     public let mode: AppLaunch.Mode
@@ -95,10 +96,17 @@ public final class AppModel {
             let sample: () async -> ByteCount? = { [weak self] in await self?.sampleStartupDisk() }
             cleanup.sampleFree = sample
             checkup.sampleFree = sample
+            cleanup.didMeasure = { [weak history] in history?.observeSpace($0, $1) }
+            checkup.didMeasure = cleanup.didMeasure
         }
+        if mode == .live && !EngineEnvironment.isRunningTests {
+            automation.installRecovery(at: AppPaths.supportDirectory.appending(path: "automation-undo.json"))
+        }
+        automation.deletionLog = services.deletionLog
+        automation.onTrashChanged = { [weak self] in self?.trashDidChange() }
         automation.canStart = { [weak self] in
             guard let self, self.mode == .live else { return false }
-            return !self.moduleRunning && !self.mainWindowHasSheet && !self.showHistory
+            return !self.moduleRunning && self.scanningModule == nil && !self.mainWindowHasSheet && !self.showHistory
         }
         automation.onBusy = { [weak self] busy in self?.automationBusy = busy }
         runs.observer = self
@@ -143,6 +151,7 @@ public final class AppModel {
     }
 
     public var windowTitle: String {
+        if showAutomation { return L("Glint · 자동화", "Glint · Automation") }
         let focused = clutter.lastScanFocused && (selectedModule == .clutter && clutter.phase != .idle ||
             selectedModule == .checkup && checkup.phase != .idle)
         return "Glint · \(selectedModule.plainTitle)" + (focused ? L(" · 빠른 검사", " · Quick scan") : "")
@@ -237,6 +246,7 @@ public final class AppModel {
     /// restarts 정리's and 잡동사니's stores, whose one task is also their disposal, so starting it during their run
     /// would cut the batch short; it waits for any scan as well, like the menu bar's 점검 시작 always has.
     var checkupBlocker: Busy? {
+        if automationBusy { return Busy(module: .cleanup, isRunning: true) }
         if let running = Module.allCases.first(where: { stage(of: $0) == .running }) {
             return Busy(module: running, isRunning: true)
         }
@@ -441,7 +451,7 @@ public final class AppModel {
     // MARK: Commands
 
     public var canOpenUtility: Bool {
-        !isShowingSheet && !checkup.isPlanning && !cleanup.isPlanning && !clutter.isPlanning
+        !automationBusy && !isShowingSheet && !checkup.isPlanning && !cleanup.isPlanning && !clutter.isPlanning
             && !applications.isPlanning && !performance.isPlanning
     }
 
@@ -481,7 +491,7 @@ public final class AppModel {
 
     /// Whether ⌘R does anything right now (the menu item's enabled state).
     var canScan: Bool {
-        guard !isShowingSheet, !scanBlocked(selectedModule) else { return false }
+        guard !showAutomation, !automationBusy, !isShowingSheet, !scanBlocked(selectedModule) else { return false }
         switch stage(of: selectedModule) {
         case .scanning, .running: return false
         case .results: return rescanAvailable

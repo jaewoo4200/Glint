@@ -59,6 +59,14 @@ struct GrowthButton: View {
         let rows = growth.changes(since: old, groups: groups)
         return VStack(alignment: .leading, spacing: 10) {
             Text(L("스캔한 항목 합계 ", "Scanned total ") + signed(delta)).font(.title3.bold())
+            if let top = rows.filter({ $0.bytes > 0 }).max(by: { $0.bytes < $1.bytes }) {
+                let name = groups ? title(top.name) : top.name
+                Text(L("가장 많이 늘어난 항목 · ", "Largest increase · ") + name + "  " + signed(top.bytes))
+                    .font(.callout.weight(.medium)).lineLimit(2).truncationMode(.middle)
+                if groups {
+                    Text(advice(top.name)).font(.caption).foregroundStyle(.secondary)
+                }
+            }
             if old.issues + growth.snapshot.issues > 0 {
                 Label(L("누락 가능성 · \(old.issues) → \(growth.snapshot.issues)건. 접근 범위가 바뀌면 차이가 생겨요.",
                         "Scan issues \(old.issues) → \(growth.snapshot.issues). Coverage changes affect totals."),
@@ -88,6 +96,16 @@ struct GrowthButton: View {
 
     private func signed(_ bytes: ByteCount) -> String {
         (bytes > 0 ? "+" : bytes < 0 ? "−" : "") + CleanupFormat.bytes(abs(bytes))
+    }
+
+    private func advice(_ category: String) -> String {
+        switch category {
+        case "Trash": L("복원할 항목이 있는지 정리 기록을 먼저 확인하세요.", "Check History for items to restore before emptying Trash.")
+        case "Caches": L("정리에서 다시 만들 수 있는 캐시만 검토하세요.", "Review only rebuildable caches in Cleanup.")
+        case "Downloads": L("잡동사니에서 중복 파일과 오래된 설치 파일을 확인하세요.", "Review duplicates and old installers in Clutter.")
+        case "AI": L("사용하지 않는 모델인지 해당 앱에서 확인하세요.", "Check for unused models in the app that manages them.")
+        default: L("폴더별 보기에서 증가한 위치와 내용을 먼저 확인하세요.", "Inspect the growing folders before removing anything.")
+        }
     }
 
     private func title(_ name: String) -> String {

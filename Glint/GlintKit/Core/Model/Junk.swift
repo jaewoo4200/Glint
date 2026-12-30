@@ -137,6 +137,7 @@ extension Array where Element == JunkCategoryDefinition {
 
 public enum UncheckedReason: String, Codable, Sendable, Hashable {
     case appleItem, ownerRunning, expensiveToRebuild, tooRecent, highRisk, userData, needsReview
+    case restoredRecently
     case trashedByGlintRecently
     case optInRequired
     case redirectedRoot

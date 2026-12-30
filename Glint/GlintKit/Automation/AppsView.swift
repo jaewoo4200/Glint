@@ -10,24 +10,24 @@ struct AppsView: View {
 
     var body: some View {
         HStack {
-            Picker("필터", selection: $model.showingIdleOnly) {
-                Text("전체").tag(false)
-                Text("유휴 항목").tag(true)
+            Picker(automationText("필터", "Filter"), selection: $model.showingIdleOnly) {
+                Text(automationText("전체", "All")).tag(false)
+                Text(automationText("유휴 항목", "Idle")).tag(true)
             }.labelsHidden().pickerStyle(.segmented).frame(width: 190)
             Spacer()
-            Text("유휴 기준 · \(duration(model.preferences.idleMinutes))").foregroundStyle(.secondary)
-            Button("기준 변경") { model.screen = .settings }
+            Text(automationText("유휴 기준 · \(duration(model.preferences.idleMinutes))", "Idle after \(duration(model.preferences.idleMinutes))")).foregroundStyle(.secondary)
+            Button(automationText("기준 변경", "Change threshold")) { model.screen = .settings }
         }
         Panel {
             HStack {
-                Head(title: "열린 문서")
-                Badge(title: "\(docs.count)개")
+                Head(title: automationText("열린 문서", "Open documents"))
+                Badge(title: automationText("\(docs.count)개", "\(docs.count)"))
                 Spacer()
-                Button("연결 관리") { model.screen = .settings }
+                Button(automationText("연결 관리", "Manage connections")) { model.screen = .settings }
             }
             if docs.isEmpty {
-                Empty(icon: "doc.on.doc", title: model.showingIdleOnly ? "유휴 상태인 문서가 없습니다" : "확인한 문서가 없습니다",
-                      hint: "텍스트 편집기, Word, Excel, PowerPoint, Pages, Keynote를 실행하고 연결하세요.")
+                Empty(icon: "doc.on.doc", title: model.showingIdleOnly ? automationText("유휴 상태인 문서가 없습니다", "No idle documents") : automationText("확인한 문서가 없습니다", "No documents found"),
+                      hint: automationText("텍스트 편집기, Word, Excel, PowerPoint, Pages, Keynote를 실행하고 연결하세요.", "Open and connect TextEdit, Word, Excel, PowerPoint, Pages or Keynote."))
             } else {
                 ForEach(docs) { doc in
                     HStack(spacing: 11) {
@@ -35,15 +35,15 @@ struct AppsView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(doc.name).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
                                 .help(doc.url?.path ?? doc.name)
-                            Note(text: "\(appName(doc)) · 관찰 \(model.ageLabel(doc.id)) · 유휴 \(model.idleLabel(doc.id))")
+                            Note(text: automationText("\(appName(doc)) · 관찰 \(model.ageLabel(doc.id)) · 유휴 \(model.idleLabel(doc.id))", "\(appName(doc)) · Observed \(model.ageLabel(doc.id)) · Idle \(model.idleLabel(doc.id))"))
                             if let reason = doc.reason { Note(text: reason) }
                         }
                         Spacer()
-                        if doc.reason != nil { Badge(title: "보호", color: .secondary) }
-                        else if doc.modified { Badge(title: "수정됨", color: .orange) }
-                        else { Badge(title: "저장됨", color: .aquaGreen) }
-                        Button("저장") { model.requestDocument(doc, save: true) }.disabled(!doc.canSave)
-                        Button("닫기") { model.requestDocument(doc, save: false) }.disabled(!doc.canClose)
+                        if doc.reason != nil { Badge(title: automationText("보호", "Protected"), color: .secondary) }
+                        else if doc.modified { Badge(title: automationText("수정됨", "Modified"), color: .orange) }
+                        else { Badge(title: automationText("저장됨", "Saved"), color: .aquaGreen) }
+                        Button(automationText("저장", "Save")) { model.requestDocument(doc, save: true) }.disabled(!doc.canSave)
+                        Button(automationText("닫기", "Close")) { model.requestDocument(doc, save: false) }.disabled(!doc.canClose)
                     }
                     if doc.id != docs.last?.id { Divider() }
                 }
@@ -52,26 +52,26 @@ struct AppsView: View {
                 Divider()
                 HStack {
                     Text(app.name).fontWeight(.medium)
-                    Note(text: model.connections[app.bundle] ?? "연결 안 됨")
+                    Note(text: model.connections[app.bundle] ?? automationText("연결 안 됨", "Disconnected"))
                     Spacer()
                     if model.preferences.connected.contains(app.bundle) {
-                        Button("연결 해제") { model.disconnect(app.bundle) }
+                        Button(automationText("연결 해제", "Disconnect")) { model.disconnect(app.bundle) }
                     } else {
-                        Button("연결") { model.connect(app) }.buttonStyle(.borderedProminent)
+                        Button(automationText("연결", "Connect")) { model.connect(app) }.buttonStyle(.borderedProminent)
                     }
                 }
             }
         }
         Panel {
             HStack {
-                Head(title: "실행 중인 앱")
-                Badge(title: "\(apps.count)개")
+                Head(title: automationText("실행 중인 앱", "Running apps"))
+                Badge(title: automationText("\(apps.count)개", "\(apps.count)"))
                 Spacer()
-                Badge(title: model.preferences.autoClose ? "자동 종료 켬" : "수동 종료", color: .aquaGreen)
+                Badge(title: model.preferences.autoClose ? automationText("자동 종료 켬", "Auto-quit on") : automationText("수동 종료", "Manual quit"), color: .aquaGreen)
             }
-            Note(text: "앱을 전환하면 해당 앱의 모든 문서가 사용된 것으로 봅니다. 종료 버튼은 앱에 정상 종료를 요청하며, 앱이 저장 여부를 물을 수 있습니다.")
+            Note(text: automationText("앱을 전환하면 해당 앱의 모든 문서가 사용된 것으로 봅니다. 종료 버튼은 앱에 정상 종료를 요청하며, 앱이 저장 여부를 물을 수 있습니다.", "Switching to an app counts as using all its documents. Quit requests a normal exit. The app may ask to save changes."))
             if apps.isEmpty {
-                Empty(icon: "moon", title: "표시할 앱이 없습니다", hint: "Glint를 실행한 시점부터 사용 시간을 측정합니다.")
+                Empty(icon: "moon", title: automationText("표시할 앱이 없습니다", "No apps to show"), hint: automationText("Glint를 실행한 시점부터 사용 시간을 측정합니다.", "Time is measured from when Glint starts."))
             }
             LazyVStack(spacing: 10) {
                 ForEach(apps) { app in
@@ -80,18 +80,18 @@ struct AppsView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(app.name).lineLimit(1).fontWeight(.medium)
                             if app.supported && !model.monitored.contains(app.id) {
-                                Note(text: "종료 전 문서 연결 필요")
+                                Note(text: automationText("종료 전 문서 연결 필요", "Connect to check documents before quitting"))
                             } else if model.docs.contains(where: { $0.pid == app.pid }) {
-                                Note(text: "문서를 모두 닫은 후 종료 가능")
+                                Note(text: automationText("문서를 모두 닫은 후 종료 가능", "Close all documents before quitting"))
                             } else if model.preferences.quitAllowed.contains(app.bundle) && model.preferences.autoClose {
-                                Note(text: "자동 종료 허용")
+                                Note(text: automationText("자동 종료 허용", "Allow auto-quit"))
                             }
                         }
                         Spacer()
-                        if app.active { Badge(title: "사용 중", color: .aquaGreen) }
-                        else if model.idle(app.id) { Badge(title: "유휴", color: .orange) }
+                        if app.active { Badge(title: automationText("사용 중", "Active"), color: .aquaGreen) }
+                        else if model.idle(app.id) { Badge(title: automationText("유휴", "Idle"), color: .orange) }
                         Text(model.idleLabel(app.id)).foregroundStyle(.secondary).monospacedDigit()
-                        Button("종료") { model.requestQuit(app) }.disabled(!model.canQuit(app))
+                        Button(automationText("종료", "Quit")) { model.requestQuit(app) }.disabled(!model.canQuit(app))
                     }
                     if app.id != apps.last?.id { Divider() }
                 }
@@ -129,32 +129,32 @@ struct SettingsView: View {
 
     var body: some View {
         Panel {
-            Head(title: "문서와 앱 자동화")
-            Note(text: "Glint가 실행 중일 때 1분마다 확인합니다. 관찰 시간은 연결하거나 Glint를 다시 실행하면 처음부터 측정합니다.")
+            Head(title: automationText("문서와 앱 자동화", "Document and app automation"))
+            Note(text: automationText("Glint 실행 중 보통 1분마다 확인하며 절전 상태에서는 간격이 늘어납니다. 관찰 시간은 연결하거나 Glint를 다시 실행하면 처음부터 측정합니다.", "Glint checks every minute while running, or less often in low power mode. Observation restarts after reconnecting or relaunching Glint."))
             Divider()
-            rule(title: "오래 열린 문서 자동 저장", icon: "square.and.arrow.down",
-                 text: "연결한 앱의 수정된 로컬 문서만 원래 파일에 저장합니다. 사용을 멈춘 뒤 최소 1분을 기다립니다.",
+            rule(title: automationText("오래 열린 문서 자동 저장", "Auto-save long-open documents"), icon: "square.and.arrow.down",
+                 text: automationText("연결한 앱의 수정된 로컬 문서만 원래 파일에 저장합니다. 사용을 멈춘 뒤 최소 1분을 기다립니다.", "Saves only modified local documents in connected apps, in place, after at least a minute of inactivity."),
                  toggle: consent(.save, $model.preferences.autoSave), interval: $model.preferences.saveMinutes)
             Divider()
-            rule(title: "유휴 문서 및 앱 자동 종료", icon: "moon",
-                 text: "연결한 앱의 변경 사항이 없는 문서를 닫습니다. 아래에서 따로 허용한 앱은 열린 문서가 없을 때 종료를 요청합니다.",
+            rule(title: automationText("유휴 문서 및 앱 자동 종료", "Close idle documents and quit idle apps"), icon: "moon",
+                 text: automationText("연결한 앱의 변경 사항이 없는 문서를 닫습니다. 아래에서 따로 허용한 앱은 열린 문서가 없을 때 종료를 요청합니다.", "Closes unmodified documents in connected apps. Only approved apps with no open documents receive quit requests."),
                  toggle: consent(.close, $model.preferences.autoClose), interval: $model.preferences.idleMinutes)
         }
         .alert(item: $pending) { option in
             let saving = option == .save
-            return Alert(title: Text(saving ? "문서 자동 저장을 켤까요?" : "자동 종료를 켤까요?"),
+            return Alert(title: Text(saving ? automationText("문서 자동 저장을 켤까요?", "Turn on auto-save?") : automationText("자동 종료를 켤까요?", "Turn on automatic closing?")),
                          message: Text(saving
-                             ? "연결한 앱의 수정된 로컬 문서를 설정한 시간 이후 원본에 저장합니다. 저장 전 상태를 Glint에서 복구할 수 없습니다."
-                             : "연결한 앱에서 변경 사항이 없는 유휴 문서를 닫고, 따로 허용한 앱에 종료를 요청합니다."),
-                         primaryButton: .default(Text("켜기")) {
+                             ? automationText("연결한 앱의 수정된 로컬 문서를 설정한 시간 이후 원본에 저장합니다. 저장 전 상태를 Glint에서 복구할 수 없습니다.", "Glint will save modified local documents in connected apps to their original files after the chosen interval. Glint cannot undo a save.")
+                             : automationText("연결한 앱에서 변경 사항이 없는 유휴 문서를 닫고, 따로 허용한 앱에 종료를 요청합니다.", "Close unchanged, idle documents in connected apps and request that approved apps quit.")),
+                         primaryButton: .default(Text(automationText("켜기", "Turn On"))) {
                              if saving { model.preferences.autoSave = true }
                              else { model.preferences.autoClose = true }
-                         }, secondaryButton: .cancel(Text("취소")))
+                         }, secondaryButton: .cancel(Text(automationText("취소", "Cancel"))))
         }
 
         Panel {
-            Head(title: "문서 앱 연결")
-            Note(text: "앱을 실행한 뒤 연결을 누르면 macOS가 자동화 권한을 요청할 수 있습니다. 이름 없는 문서, 지원하지 않는 형식과 클라우드 경로는 보호합니다.")
+            Head(title: automationText("문서 앱 연결", "Connect document apps"))
+            Note(text: automationText("앱을 실행한 뒤 연결을 누르면 macOS가 자동화 권한을 요청할 수 있습니다. 이름 없는 문서, 지원하지 않는 형식과 클라우드 경로는 보호합니다.", "Start the app and choose Connect. macOS may request permission. Untitled documents, unsupported formats and cloud paths are protected."))
             ForEach(DocumentAdapter.supported) { item in
                 let app = model.apps.first { $0.bundle == item.id }
                 let connected = model.preferences.connected.contains(item.id)
@@ -162,19 +162,19 @@ struct SettingsView: View {
                     if let app { appIcon(app) }
                     else { Symbol(icon: "doc", color: .secondary) }
                     Text(item.name).frame(width: 110, alignment: .leading)
-                    Note(text: model.connections[item.id] ?? (app == nil ? (connected ? "연결 설정됨 · 실행 대기" : "실행 대기") : "연결 안 됨"))
+                    Note(text: model.connections[item.id] ?? (app == nil ? (connected ? automationText("연결 설정됨 · 실행 대기", "Configured · Waiting for app") : automationText("실행 대기", "Waiting for app")) : automationText("연결 안 됨", "Disconnected")))
                     Spacer()
                     if connected {
-                        Button("연결 해제") { model.disconnect(item.id) }
+                        Button(automationText("연결 해제", "Disconnect")) { model.disconnect(item.id) }
                     } else {
-                        Button("연결") { if let app { model.connect(app) } }.disabled(app == nil)
+                        Button(automationText("연결", "Connect")) { if let app { model.connect(app) } }.disabled(app == nil)
                     }
                 }
             }
         }
         Panel {
-            Head(title: "앱 자동 종료 허용 목록")
-            Note(text: "계산기와 사전, 연결한 문서 앱만 허용할 수 있습니다. 브라우저와 작업 중인 개발 도구 등은 수동으로 종료할 수 있습니다.")
+            Head(title: automationText("앱 자동 종료 허용 목록", "Apps allowed to quit automatically"))
+            Note(text: automationText("계산기와 사전, 연결한 문서 앱만 허용할 수 있습니다. 브라우저와 작업 중인 개발 도구 등은 수동으로 종료할 수 있습니다.", "Only Calculator, Dictionary and connected document apps are eligible. Browsers and development tools can be closed manually."))
             ForEach(quitOptions, id: \.id) { option in
                 Toggle(option.name, isOn: Binding(get: {
                     model.preferences.quitAllowed.contains(option.id)
@@ -185,15 +185,15 @@ struct SettingsView: View {
             }
         }
         Panel {
-            Head(title: "로컬 데이터")
-            Note(text: "설정, 최근 활동 120건과 마지막 분류 20회의 경로 및 복원 정보를 이 Mac에 보관합니다. 문서 본문은 수집하지 않습니다.")
-            Note(text: "Glint 자동화 · Effi 0.1.1 기반")
+            Head(title: automationText("로컬 데이터", "Local data"))
+            Note(text: automationText("설정, 최근 활동 120건과 마지막 분류 20회의 경로 및 복원 정보를 이 Mac에 보관합니다. 문서 본문은 수집하지 않습니다.", "Settings, 120 recent events and recovery paths for the last 20 sorting batches stay on this Mac. Document contents are never collected."))
+            Note(text: automationText("Glint 자동화 · Effi 0.1.1 기반", "Glint Automation · Based on Effi 0.1.1"))
         }
     }
 
     private struct QuitOption { let id: String; let name: String }
     private var quitOptions: [QuitOption] {
-        [QuitOption(id: "com.apple.calculator", name: "계산기"), QuitOption(id: "com.apple.Dictionary", name: "사전")] +
+        [QuitOption(id: "com.apple.calculator", name: automationText("계산기", "Calculator")), QuitOption(id: "com.apple.Dictionary", name: automationText("사전", "Dictionary"))] +
             DocumentAdapter.supported.filter { model.preferences.connected.contains($0.id) }
             .map { QuitOption(id: $0.id, name: $0.name) }
     }
@@ -207,7 +207,7 @@ struct SettingsView: View {
                 Note(text: text)
             }
             Spacer()
-            Picker(title + " 기준", selection: interval) {
+            Picker(title + automationText(" 기준", " threshold"), selection: interval) {
                 ForEach(intervals, id: \.self) { value in Text(duration(value)).tag(value) }
             }.labelsHidden().frame(width: 113)
             Toggle(title, isOn: toggle).labelsHidden().toggleStyle(.switch).controlSize(.small)

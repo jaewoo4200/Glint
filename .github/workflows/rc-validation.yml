@@ -1,0 +1,47 @@
+name: macOS release checks
+
+"on":
+  workflow_dispatch:
+  pull_request:
+    paths: ['Glint/**', 'LICENSE', 'NOTICE.md', '.github/workflows/rc-validation.yml']
+  push:
+    branches: [main, 'release/**']
+
+permissions:
+  contents: read
+
+jobs:
+  fixtures:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare build tools
+        run: |
+          set -eu
+          test "$(uname -m)" = arm64
+          command -v xcodegen || brew install xcodegen
+          xcodebuild -version
+          swift --version
+      - name: Run isolated tests
+        working-directory: Glint/GlintKit
+        run: |
+          set -eu
+          export HOME="$(mktemp -d "$RUNNER_TEMP/home.XXXXXXXX")"
+          export CFFIXED_USER_HOME="$HOME"
+          export TMPDIR="$(mktemp -d "$RUNNER_TEMP/tests.XXXXXXXX")/"
+          GLINT_SCALE=1 swift test -j 4 --scratch-path "$RUNNER_TEMP/glint-tests" \
+            --skip 'runDropsItemsThatAreNoLongerListed|runDropsSimulatorsThatAreNoLongerListed|liveSimctlListingsReturn|dryRunIsNotRefusedInATestProcess'
+      - name: Build and verify an ad hoc RC without publishing
+        run: |
+          set -euo pipefail
+          bash Glint/Tools/release.sh rc
+          cd Glint/dist/*-arm64-rc-*
+          shasum -a 256 -c SHA256SUMS.txt
+          codesign --verify --deep --strict Glint.app
+          cmp ../../../LICENSE Glint.app/Contents/Resources/LICENSE
+          cmp ../../../NOTICE.md Glint.app/Contents/Resources/NOTICE.md
+          test ! -e Glint.app/Contents/MacOS/GlintHelper
+          python3 -c 'import json; m=json.load(open("manifest.json")); assert not m["includes_helper"] and not m["working_tree_dirty"] and m["archive"] == "Glint-" + m["release_tag"][1:] + "-arm64.zip"'

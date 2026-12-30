@@ -1,14 +1,15 @@
 // Adapted from skjing123-sketch/Effi v0.1.1 · FileActions.swift (used with permission).
 import AppKit
 import GlintAutomationCore
+import enum GlintCore.AutomationTrash
 
 extension AutomationModel {
     func chooseFolder(forSorting: Bool) {
         let panel = NSOpenPanel()
-        panel.title = forSorting ? "분류할 폴더 선택" : "설치 파일을 찾을 폴더 선택"
-        panel.prompt = "이 폴더 선택"
-        panel.message = forSorting ? "이 폴더 바로 아래의 파일만 분류합니다. 처음에는 미리보기만 표시합니다."
-            : "홈 폴더 안에서 다운로드한 설치 파일을 보관하는 폴더를 선택하세요."
+        panel.title = forSorting ? automationText("분류할 폴더 선택", "Choose folder to organize") : automationText("설치 파일을 찾을 폴더 선택", "Choose installer folder")
+        panel.prompt = automationText("이 폴더 선택", "Choose This Folder")
+        panel.message = forSorting ? automationText("이 폴더 바로 아래의 파일만 분류합니다. 처음에는 미리보기만 표시합니다.", "Only top-level files are organized. Start with a preview.")
+            : automationText("홈 폴더 안에서 다운로드한 설치 파일을 보관하는 폴더를 선택하세요.", "Select a folder inside your home directory that contains downloaded installers.")
         panel.directoryURL = forSorting ? preferences.root ?? FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first
             : preferences.downloads ?? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
         panel.canChooseDirectories = true
@@ -73,7 +74,7 @@ extension AutomationModel {
             files = []
             filesChecked = nil
             preferences.autoSort = false
-            issue("분류 중지", "폴더가 변경되었거나 접근할 수 없습니다. 경로를 다시 선택하세요.", automatic: automatic)
+            issue(automationText("분류 중지", "Sorting stopped"), automationText("폴더가 변경되었거나 접근할 수 없습니다. 경로를 다시 선택하세요.", "The folder changed or is inaccessible. Choose it again."), automatic: automatic)
             return
         }
         do {
@@ -91,7 +92,7 @@ extension AutomationModel {
             files = []
             filesChecked = nil
             preferences.autoSort = false
-            issue("분류 미리보기 실패", error.localizedDescription, automatic: automatic)
+            issue(automationText("분류 미리보기 실패", "Preview failed"), error.localizedDescription, automatic: automatic)
         }
     }
 
@@ -100,6 +101,8 @@ extension AutomationModel {
               await refreshExclusions(automatic: automatic),
               let rootID = preferences.rootIdentity, identity(root) == rootID else { return }
         if !automatic { await readApps() }
+        guard !journalBlocked, beginMutation() else { return }
+        defer { onBusy(false) }
         let selected = items.filter { fileAllowed($0.source) }
         let previousBatches = undoBatches
         let batchDate = Date()
@@ -110,45 +113,62 @@ extension AutomationModel {
             guard await refreshExclusions(automatic: automatic), !suspended else { break }
             if automatic && (preferences.paused || !preferences.autoSort) { break }
             guard fileAllowed(item.source), !exclusions.isIgnored(path: item.destination.path) else { continue }
+            guard await checkpoint(undoBatches, pending: PendingOrganization(item), date: batchDate) else { break }
+            guard !suspended, !automatic || (preferences.autoSort && !preferences.paused) else {
+                _ = await checkpoint(undoBatches)
+                break
+            }
             let outcome = await Task.detached(priority: .utility) { Organizer().move([item], root: root) }.value
             results += outcome
+            if let moved = outcome.first, moved.success, !moved.canUndo {
+                blockJournal()
+                break
+            }
             if outcome.first?.success == true {
                 let batch = UndoBatch(root: root, date: batchDate, moves: results.filter(\.success))
                 undoBatches = Array((previousBatches + [batch]).suffix(20))
             }
+            guard await checkpoint(undoBatches) else { break }
         }
+        guard !journalBlocked else { return }
         let done = results.filter(\.success)
-        showResults(automatic ? "자동 분류" : "파일 분류", success: done.count, total: items.count,
+        showResults(automatic ? automationText("자동 분류", "Automatic sorting") : automationText("파일 분류", "Organize files"), success: done.count, total: items.count,
                     error: results.first(where: { !$0.success })?.message, automatic: automatic)
         await readFiles(automatic: false)
     }
 
     func undo() {
         guard let batch = lastUndo else { return }
-        run("원래 위치로 복원 중") {
+        run(automationText("원래 위치로 복원 중", "Restoring original locations")) {
             await self.readApps()
             guard await self.refreshExclusions(automatic: false), !self.suspended else { return }
-            let eligible = batch.moves.filter { self.fileAllowed($0.destination) && self.fileAllowed($0.source) }
-            let result = await Task.detached(priority: .utility) {
-                Organizer().undo(eligible, root: batch.root)
-            }.value
+            guard !self.journalBlocked, self.beginMutation() else { return }
+            var result = [MoveResult]()
+            for move in batch.moves {
+                guard !self.suspended, await self.refreshExclusions(automatic: false), !self.suspended else { break }
+                guard self.fileAllowed(move.destination), self.fileAllowed(move.source) else { continue }
+                result += await Task.detached(priority: .utility) {
+                    Organizer().undo([move], root: batch.root)
+                }.value
+            }
             let restored = Set(result.filter(\.success).map(\.source))
             let left = batch.moves.filter { !restored.contains($0.destination) }
             var batches = self.undoBatches
             batches.removeLast()
             if !left.isEmpty { batches.append(UndoBatch(root: batch.root, date: batch.date, moves: left)) }
             self.undoBatches = batches
+            guard await self.checkpoint(batches) else { return }
             self.preferences.autoSort = false
-            self.showResults("분류 취소", success: restored.count, total: batch.moves.count,
+            self.showResults(automationText("분류 취소", "Undo sorting"), success: restored.count, total: batch.moves.count,
                              error: result.first(where: { !$0.success })?.message, automatic: false)
             await self.readFiles()
         }
     }
 
     private func showResults(_ title: String, success: Int, total: Int, error: String?, automatic: Bool) {
-        let detail = "\(success)개 완료 · \(total - success)개 건너뜀"
+        let detail = automationText("\(success)개 완료 · \(total - success)개 건너뜀", "\(success) completed · \(total - success) skipped")
         if total > success {
-            issue(title, detail + " · " + (error ?? "사용 중일 수 있어 보호했습니다."), automatic: automatic)
+            issue(title, detail + " · " + (error ?? automationText("사용 중일 수 있어 보호했습니다.", "Protected because it may be in use.")), automatic: automatic)
         } else {
             record(title, detail)
         }
@@ -174,7 +194,7 @@ extension AutomationModel {
         } catch {
             installers = []
             installersChecked = nil
-            issue("설치 파일 검사 실패", error.localizedDescription, automatic: automatic)
+            issue(automationText("설치 파일 검사 실패", "Installer scan failed"), error.localizedDescription, automatic: automatic)
         }
     }
 
@@ -190,7 +210,7 @@ extension AutomationModel {
         } catch {
             caches = []
             cacheChecked = nil
-            issue("캐시 검사 실패", error.localizedDescription)
+            issue(automationText("캐시 검사 실패", "Cache scan failed"), error.localizedDescription)
         }
     }
 
@@ -203,15 +223,30 @@ extension AutomationModel {
 
     func trash(_ items: [StorageItem], cache: Bool) {
         guard !items.isEmpty else { return }
-        run("휴지통으로 이동 중") {
-            guard await self.refreshExclusions(automatic: false), !self.suspended else { return }
-            let selected = items.filter { !self.exclusions.isIgnored(path: $0.url.path) }
-            let result = await Task.detached(priority: .utility) { StorageCleaner().trash(selected) }.value
-            let done = Set(result.filter(\.success).map(\.url))
+        run(automationText("휴지통으로 이동 중", "Moving to Trash")) {
+            guard let log = self.deletionLog, self.beginMutation() else { return }
+            let run = UUID()
+            var done = Set<URL>()
+            var failure: String?
+            var warning = false
+            for item in items {
+                guard !self.suspended, await self.refreshExclusions(automatic: false), !self.suspended else { break }
+                guard !self.exclusions.isIgnored(path: item.url.path) else { continue }
+                let result = await AutomationTrash.move(item.url, cache: cache, run: run, log: log) {
+                    guard let output = StorageCleaner().trash([item]).first, output.success else {
+                        throw CocoaError(.fileWriteUnknown)
+                    }
+                    return output.destination
+                }
+                if result.moved { done.insert(item.url) }
+                if result.warning { warning = true; break }
+                if let detail = result.detail { failure = detail }
+            }
+            if !done.isEmpty { self.onTrashChanged() }
             let count = items.filter { done.contains($0.url) }.reduce(Int64(0)) { $0 + $1.bytes }
-            self.showResults((cache ? "캐시" : "설치 파일") + " 휴지통 이동 · " + bytes(count),
-                             success: done.count, total: items.count,
-                             error: result.first(where: { !$0.success })?.message, automatic: false)
+            self.showResults((cache ? automationText("캐시", "Cache") : automationText("설치 파일", "Installers")) + automationText(" 휴지통 이동 · ", " moved to Trash · ") + bytes(count),
+                             success: done.count, total: items.count, error: failure, automatic: false)
+            if warning { self.issue(automationText("기록 확인 필요", "Review history"), automationText("복원 정보를 확인할 수 없어 중지했습니다. Finder와 휴지통을 확인하세요.", "Stopped because recovery details could not be verified. Check Finder and Trash.")) }
             if cache { self.caches.removeAll { done.contains($0.url) } }
             else { self.installers.removeAll { done.contains($0.url) } }
         }

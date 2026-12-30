@@ -1,16 +1,16 @@
 # Glint for Mac
 
-[Download Glint 0.1.0 RC 3 for Apple silicon](https://github.com/jaewoo4200/Glint/releases/download/v0.1.0-rc.3/Glint-0.1.0-rc.3-arm64.zip) · [한국어](README.md) · [Release notes](https://github.com/jaewoo4200/Glint/releases/tag/v0.1.0-rc.3) · [Privacy](PRIVACY.md#english-privacy-notice) · [License](#license)
+[Download Glint 0.1.0 RC 4 for Apple silicon](https://github.com/jaewoo4200/Glint/releases/download/v0.1.0-rc.4/Glint-0.1.0-rc.4-arm64.zip) · [한국어](README.md) · [Release notes](https://github.com/jaewoo4200/Glint/releases/tag/v0.1.0-rc.4) · [Privacy](PRIVACY.md#english-privacy-notice) · [License](#license)
 
 Glint helps you see what takes up disk space, compare duplicate files and choose what to keep. Review cleanup selections before removing files. File and document automation is optional.
 
-## Install RC 3
+## Install RC 4
 
 > [!IMPORTANT]
 > Requires an Apple silicon Mac running macOS 26 or later. This build uses an ad hoc signature. It does not have Developer ID signing or Apple notarization. macOS may block the first launch. Proceed only if you downloaded Glint directly from this repository and trust it.
 
 1. Open **Apple menu → About This Mac** and check the chip and macOS version. Download the Glint ZIP linked above. Use the app ZIP for installation. GitHub’s Source code archives are for [building from source](BUILDING.md).
-2. Open **Finder → Downloads** and double-click `Glint-0.1.0-rc.3-arm64.zip` if needed. Drag Glint into **Applications**. **Beta 4 and earlier users should upgrade manually.** The older update checker may miss RC tags. Quit the previous version with **⌘Q** and choose **Replace**. Do not use the uninstall option if you want to keep History. The screenshot shows Beta 1. RC 3 uses a blue display and yellow folder icon.
+2. Open **Finder → Downloads** and double-click `Glint-0.1.0-rc.4-arm64.zip` if needed. Drag Glint into **Applications**. **Beta 4 and earlier users should upgrade manually.** The older update checker may miss RC tags. Quit the previous version with **⌘Q** and choose **Replace**. Do not use the uninstall option if you want to keep History. The screenshot shows Beta 1. RC 4 uses a blue display and yellow folder icon.
 
 <img src="screens/install/finder.png" width="850" alt="Glint selected in Downloads, with Applications in the Finder sidebar">
 
@@ -28,6 +28,8 @@ Glint helps you see what takes up disk space, compare duplicate files and choose
 
 5. If you trust Glint, choose **Open Anyway**, confirm the app name and approve with your Mac password or Touch ID if asked. You can then open it from Applications. No system-wide changes are needed.
 
+To check the ZIP, save [SHA256SUMS.txt](https://github.com/jaewoo4200/Glint/releases/download/v0.1.0-rc.4/SHA256SUMS.txt) beside it. Run `shasum -a 256 -c SHA256SUMS.txt` in that folder before installing. Stop if the check fails.
+
 ## Try Glint
 
 - Replay the welcome guide in **Settings → General**. In the language picker choose **English**, **한국어** or **System**, then quit and reopen Glint.
@@ -37,12 +39,18 @@ Glint helps you see what takes up disk space, compare duplicate files and choose
 - **Cleanup** and **Checkup** show the change in free space on the startup disk. Other apps and macOS may affect this number.
 - Use **Settings → General → Check for updates** to check GitHub. Optional daily checks are off by default. Download and install updates manually.
 
-## Changes in RC 3
+## Changes in RC 4
 
-- Quick Scan limits the Clutter step to loose files in your home folder and the Desktop, Documents, Downloads, Movies, Music and Pictures folders. Full Scan is the default.
-- Open Mac Status from the menu bar or the app menu. Try the redesigned Checkup ring, new app icon and Sea Glass, Blue and Apricot themes.
-- The lightning button opens Automation, currently in Korean. Preview organization in a test folder first. Automatic filing, saving documents, closing idle documents and quitting apps are off by default. Saving writes to the original document and cannot be undone from Glint.
-- Browse the [Swift source](Glint), [build and test instructions](BUILDING.md) and [credits and permissions](NOTICE.md). Glint adapts code from [Effi](https://github.com/skjing123-sketch/Effi) with the author’s permission.
+**Scanning a large folder?** Pause and resume from Checkup or Clutter. Choose **Skip build folders** to omit directories such as `node_modules`, `.build` and `DerivedData`. Repeat scans in the same app session can reuse content hashes for unchanged files.
+
+Open **Automation** from the sidebar. Automatic filing, saving documents, closing idle documents and quitting apps are off by default. Preview moves in a test folder first. Auto-save writes to original files and cannot be undone in Glint.
+
+<p align="center"><img src="screens/rc4-automation-en.png" width="660" alt="RC 4 Automation overview with all automatic actions off"></p>
+
+- **Recovery** · Use Cleanup History to put back eligible installers and cache files sent to Trash from Automation. If Glint closes during file organization, reopen Automation → Organize Files to check recovered moves.
+- **Mac Status** · View CPU, memory and disk trends, network transfer rates and battery health when available. Choose the sections to display or start a quick checkup from the menu bar.
+- **Storage reports** · History shows monthly and cumulative changes in startup disk free space during Checkup and Cleanup. These can include other apps’ activity. Files still in Trash are shown separately.
+- **Distribution** · Browse the [build 13 source and tests](https://github.com/jaewoo4200/Glint/tree/v0.1.0-rc.4/Glint). The app includes the [MIT license](LICENSE) and [Effi attribution](NOTICE.md).
 
 ## Storage and cleanup settings
 

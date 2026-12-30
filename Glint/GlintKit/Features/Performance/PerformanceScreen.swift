@@ -14,8 +14,7 @@ struct PerformanceScreen: View {
     /// the screen on every module switch, so arriving on 성능 from the sidebar never raises it.
     @State private var focusReview = false
 
-    var body: some View {
-        @Bindable var store = model.performance
+    private func page(_ store: PerformanceStore) -> some View {
         ZStack(alignment: .topLeading) {
             switch store.phase {
             case .idle: PerformanceIdleView().transition(.opacity)
@@ -28,10 +27,21 @@ struct PerformanceScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // Scoped to the phase: only the screens' insertion and removal animate, never the store's other changes.
         .animation(PerformanceMotion.phase(a.reduceMotion), value: store.phase)
+    }
+
+    private var presentedPage: some View {
+        @Bindable var store = model.performance
+        return page(store)
         .sheet(item: $store.pending) { plan in
             PerformanceConfirmSheet(plan: plan, cancel: { store.pending = nil }, confirm: { store.confirm($0) })
         }
-        .sensoryFeedback(.levelChange, trigger: store.phase) { _, new in new == .results || new == .done }
+    }
+
+    private func observedPage(_ store: PerformanceStore) -> some View {
+        presentedPage
+        .sensoryFeedback(.levelChange, trigger: store.phase) { _, new in
+            new == PerformanceStore.Phase.results || new == PerformanceStore.Phase.done
+        }
         .onChange(of: store.phase) { old, new in
             focusReview = old == .scanning && new == .results
             announce(new, store)
@@ -40,6 +50,11 @@ struct PerformanceScreen: View {
         .onChange(of: a.reduceMotion, initial: true) { _, reduce in
             store.finishHold = reduce ? .zero : .milliseconds(450)
         }
+    }
+
+    var body: some View {
+        let store = model.performance
+        observedPage(store)
         .onChange(of: toolbarKey(store), initial: true) { _, _ in publishToolbar(store) }
         // 기록 opened while 적용 / 다시 시도 is still planning: that plan would land as a second sheet over 기록, so it
         // is dropped (the pill stops its spinner; pressing it again plans afresh).
@@ -49,7 +64,7 @@ struct PerformanceScreen: View {
         .onDisappear {
             // A departing screen finishes its removal transition after the switch: if 성능 is selected again by then,
             // the new screen owns the toolbar slot and any dry run or sheet it started, so this one leaves them be.
-            guard model.selectedModule != .performance else { return }
+            guard model.showAutomation || model.selectedModule != .performance else { return }
             model.setToolbarActions([], for: .performance)
             // Leaving while 적용 is busy (or with a plan not yet shown): no sheet opens over the next module or greets
             // the user when they come back.
@@ -59,12 +74,20 @@ struct PerformanceScreen: View {
         .task {
             // Fake data only: `-GlintPerformanceCapture <step>` for captures without Accessibility. The hook stops as
             // soon as this task is cancelled (the screen went away).
-            guard model.mode == .fake, let step = PerformanceCaptureHook.step() else { return }
-            PerformanceCaptureHook.applyAppearance()
-            await PerformanceCaptureHook.run(step, store: store, present: { store.pending = $0 }, confirm: { store.confirm($0) })
+            await runCaptureIfRequested(store)
         }
         #endif
     }
+
+    #if DEBUG
+    private func runCaptureIfRequested(_ store: PerformanceStore) async {
+        guard model.mode == .fake, let step = PerformanceCaptureHook.step() else { return }
+        PerformanceCaptureHook.applyAppearance()
+        let present: (PerformanceStore.Plan) -> Void = { store.pending = $0 }
+        let confirm: (PerformanceStore.Plan) -> Void = { store.confirm($0) }
+        await PerformanceCaptureHook.run(step, store: store, present: present, confirm: confirm)
+    }
+    #endif
 
     /// The whole screen swaps on a phase change, so VoiceOver hears what the new one says.
     private func announce(_ phase: PerformanceStore.Phase, _ store: PerformanceStore) {

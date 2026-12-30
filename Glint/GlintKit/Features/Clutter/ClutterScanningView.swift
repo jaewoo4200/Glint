@@ -135,6 +135,11 @@ struct ClutterScanningView: View {
                 // The secondary eyebrow: this column sits on the vivid sky outside the quiet zone, where accentText is
                 // below contrast (§3.2).
                 GlintEyebrow(ko: L("잡동사니", "Clutter"), en: "scanning")
+                if let value = progress {
+                    Text(L("큰 파일 \(value.largeFound)개 · 오래된 파일 \(value.oldFound)개 · 중복 후보 \(value.duplicateCandidates)개",
+                           "Large \(value.largeFound) · Old \(value.oldFound) · Possible duplicates \(value.duplicateCandidates)"))
+                        .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                }
                 Text(store.lastScanFocused && (progress == nil || progress?.phase == .walking) ? L("주요 폴더를 살펴보는 중", "Checking common folders") : ClutterScanStage.title(progress))
                     .font(GlintTheme.Typography.titleLarge)
                     .foregroundStyle(p.textPrimary)

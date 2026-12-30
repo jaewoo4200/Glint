@@ -26,35 +26,46 @@ extension Color {
 }
 
 struct Dashboard: View {
+    var inline = false
     @EnvironmentObject var model: AutomationModel
     var body: some View {
         HStack(spacing: 0) {
-            Sidebar().frame(width: 195)
-            Divider()
+            if !inline { Sidebar().frame(width: 195); Divider() }
             VStack(spacing: 0) {
+                if inline {
+                    Picker(automationText("자동화", "Automation"), selection: $model.screen) {
+                        ForEach(Screen.allCases) { screen in Text(screen.title).tag(screen) }
+                    }.pickerStyle(.segmented).labelsHidden().padding(.horizontal, 24).padding(.top, 14)
+                }
                 HStack {
-                    Text(model.screen == .home ? "Mac 현황" : model.screen.rawValue)
+                    Text(model.screen == .home ? automationText("Mac 현황", "Mac overview") : model.screen.title)
                         .font(.system(size: 25, weight: .bold))
                     Spacer()
+                    if inline {
+                        Button(model.paused ? automationText("재개", "Resume") : automationText("일시 정지", "Pause")) { model.togglePause() }
+                            .buttonStyle(.glass)
+                    }
                     if let busy = model.busy {
+                        Button(model.stopping ? automationText("중지 중", "Stopping") : automationText("중지", "Stop")) { model.stop() }
+                            .disabled(model.stopping)
                         ProgressView().controlSize(.small)
                         Text(busy).foregroundStyle(.secondary)
                     } else if let checked = model.checkedAt {
-                        Text("마지막 점검 " + checked.formatted(date: .omitted, time: .shortened))
+                        Text(automationText("마지막 점검 ", "Last checked ") + checked.formatted(date: .omitted, time: .shortened))
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     Button(action: model.refresh) { Image(systemName: "arrow.clockwise") }
                         .keyboardShortcut("r", modifiers: .command)
                         .buttonStyle(.bordered).disabled(model.busy != nil)
-                        .help("새로고침 (⌘R)").accessibilityLabel("새로고침")
+                        .help(automationText("새로고침 (⌘R)", "Refresh (⌘R)")).accessibilityLabel(automationText("새로고침", "Refresh"))
                 }
                 .padding(.horizontal, 29).padding(.top, 16).padding(.bottom, 19)
                 if model.preferences.paused {
                     HStack {
                         Image(systemName: "pause.circle.fill")
-                        Text("자동 작업이 일시 정지되었습니다. 수동 작업은 계속 사용할 수 있습니다.")
+                        Text(automationText("자동 작업이 일시 정지되었습니다. 수동 작업은 계속 사용할 수 있습니다.", "Automation is paused. Manual actions are still available."))
                         Spacer()
-                        Button("재개") { model.preferences.paused = false }
+                        Button(automationText("재개", "Resume")) { model.preferences.paused = false }
                     }
                     .font(.callout).padding(12).background(.orange.opacity(0.11), in: RoundedRectangle(cornerRadius: 10))
                     .padding(.horizontal, 29).padding(.bottom, 15)
@@ -62,7 +73,15 @@ struct Dashboard: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         switch model.screen {
-                        case .home: HomeView()
+                        case .home:
+                            if !model.hasRules {
+                                Label(automationText("먼저 설정에서 허용할 작업과 폴더를 선택하세요. 기본값은 수동입니다.", "Choose allowed actions and folders in Settings. Automation starts in manual mode."), systemImage: "hand.raised")
+                                    .font(.callout).foregroundStyle(.secondary)
+                            } else if !model.paused, let date = model.nextCheck, date > Date() {
+                                Label(automationText("다음 확인 예정 ", "Next check scheduled for ") + date.formatted(date: .omitted, time: .shortened), systemImage: "clock")
+                                    .font(.callout).foregroundStyle(.secondary)
+                            }
+                            HomeView()
                         case .apps: AppsView()
                         case .sort: SortView()
                         case .space: SpaceView()
@@ -81,17 +100,17 @@ struct Dashboard: View {
                         Text(event.title).fontWeight(.medium)
                         Text(event.detail).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
                         Spacer()
-                        Button("기록 보기") { model.screen = .history }.buttonStyle(.borderless)
+                        Button(automationText("기록 보기", "View activity")) { model.screen = .history }.buttonStyle(.borderless)
                     }
                     .font(.callout).padding(.horizontal, 29).padding(.vertical, 12)
                     .background(.regularMaterial)
                 }
             }
-            .background(Color.canvas.ignoresSafeArea())
+            .background { if !inline { Color.canvas.ignoresSafeArea() } }
         }
-        .tint(.ocean)
+        .tint(inline ? nil : .ocean)
         .alert(item: $model.notice) { notice in
-            Alert(title: Text(notice.title), message: Text(notice.text), dismissButton: .default(Text("확인")))
+            Alert(title: Text(notice.title), message: Text(notice.text), dismissButton: .default(Text(automationText("확인", "OK"))))
         }
     }
 }
@@ -107,7 +126,7 @@ private struct Sidebar: View {
             HStack(spacing: 12) {
                 Image(systemName: screen.icon).font(.system(size: 15, weight: .medium))
                     .frame(width: 20)
-                Text(screen.rawValue).font(.system(size: 14, weight: selected ? .semibold : .regular))
+                Text(screen.title).font(.system(size: 14, weight: selected ? .semibold : .regular))
                 Spacer()
             }
             .padding(.horizontal, 13).frame(height: 38)
@@ -121,7 +140,7 @@ private struct Sidebar: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 7) {
                 Image(nsImage: NSApplication.shared.applicationIconImage).resizable().frame(width: 39, height: 39)
-                Text("자동화").font(.system(size: 22, weight: .bold, design: .rounded))
+                Text(automationText("자동화", "Automation")).font(.system(size: 22, weight: .bold, design: .rounded))
             }.padding(.leading, 5).padding(.bottom, 24)
             link(.home)
             link(.apps)
@@ -133,15 +152,15 @@ private struct Sidebar: View {
             Spacer()
             HStack {
                 Circle().fill(model.preferences.paused ? .orange : Color.aquaGreen).frame(width: 7, height: 7)
-                Text(model.preferences.paused ? "자동 작업 일시 정지" : model.hasRules ? "자동화 켜짐" : "수동 모드").font(.callout.weight(.medium))
+                Text(model.preferences.paused ? automationText("자동 작업 일시 정지", "Pause automation") : model.hasRules ? automationText("자동화 켜짐", "Automation on") : automationText("수동 모드", "Manual mode")).font(.callout.weight(.medium))
                 Spacer()
-                Button { model.preferences.paused.toggle() } label: {
+                Button { model.togglePause() } label: {
                     Image(systemName: model.preferences.paused ? "play.circle" : "pause.circle")
                         .font(.system(size: 18))
                 }
-                .buttonStyle(.borderless).help(model.preferences.paused ? "자동 작업 재개" : "자동 작업 일시 정지")
+                .buttonStyle(.borderless).help(model.preferences.paused ? automationText("자동 작업 재개", "Resume automation") : automationText("자동 작업 일시 정지", "Pause automation"))
             }.padding(.horizontal, 10).padding(.bottom, 7)
-            Text("창을 닫아도 계속하려면 Glint 설정에서 메뉴 막대를 켜세요.")
+            Text(automationText("창을 닫아도 계속하려면 Glint 설정에서 메뉴 막대를 켜세요.", "Enable the menu bar in Glint Settings to keep running after the window closes."))
                 .font(.caption).foregroundStyle(.secondary).lineSpacing(3).padding(.horizontal, 10)
         }
         .padding(.horizontal, 14).padding(.top, 19).padding(.bottom, 24)
@@ -155,7 +174,7 @@ struct Panel<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14, content: content)
             .padding(inset).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.surface, in: RoundedRectangle(cornerRadius: 15))
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 15))
             .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.primary.opacity(0.075), lineWidth: 1))
     }
 }
@@ -211,6 +230,6 @@ struct Reveal: View {
     var body: some View {
         Button { NSWorkspace.shared.activateFileViewerSelecting([url]) } label: {
             Image(systemName: "magnifyingglass").frame(width: 18, height: 18)
-        }.buttonStyle(.borderless).help("Finder에서 보기").accessibilityLabel("Finder에서 보기")
+        }.buttonStyle(.borderless).help(automationText("Finder에서 보기", "Show in Finder")).accessibilityLabel(automationText("Finder에서 보기", "Show in Finder"))
     }
 }

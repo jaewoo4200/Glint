@@ -24,15 +24,25 @@ enum ClutterContent {
     private static let bufferSize = 256 * 1024
 
     /// SHA-256 hex of the whole file (`limit` nil) or of its first and last `limit` bytes (a filter, never proof).
-    static func digest(of ref: ClutterFileRef, limit: Int?) -> String? {
+    static func digest(of ref: ClutterFileRef, limit: Int?, cache: DigestMemo? = nil, session: ClutterSession? = nil) -> String? {
         if let limit, !(1...bufferSize).contains(limit) { return nil }
-        return withVerifiedFile(ref) { fd, before in
+        guard session?.proceed() != false else { return nil }
+        var newKey: DigestMemo.Key?
+        let result: String? = withVerifiedFile(ref) { fd, before in
+            if let cache {
+                let key = DigestMemo.Key(ref, before, limit: limit)
+                if let value = cache.read(key) {
+                    session?.hit()
+                    return value
+                }
+                newKey = key
+            }
             var hasher = SHA256()
             let buffer = UnsafeMutableRawPointer.allocate(byteCount: bufferSize, alignment: 16)
             defer { buffer.deallocate() }
             var remaining = limit ?? Int.max
             while remaining > 0 {
-                if Task.isCancelled { return nil }
+                if Task.isCancelled || session?.proceed() == false { return nil }
                 let n = read(fd, buffer, min(bufferSize, remaining))
                 if n < 0 { return nil }
                 if n == 0 { break }
@@ -55,6 +65,8 @@ enum ClutterContent {
             }
             return String(decoding: hex, as: UTF8.self)
         }
+        if let newKey, let result { cache?.insert(result, for: newKey) }
+        return result
     }
 
     /// The picture's fingerprint, streamed through ImageIO from the verified file (a CGDataProvider over `pread`, so

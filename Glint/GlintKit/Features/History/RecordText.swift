@@ -5,6 +5,20 @@ import GlintCore
 /// absolute date with the relative one ("2026. 10. 21. · 3일 전"), time as "오후 9:42", "12.4 GB", "3,408".
 /// Korean formats regardless of the system region, so the copy reads the same on every Mac.
 enum RecordText {
+    static func actionAdvice(_ reason: String?) -> String {
+        let key = reason?.lowercased() ?? ""
+        if key.contains("permission") || key.contains("denied") || key.contains("access") {
+            return L("접근 권한을 확인한 뒤 다시 검사하세요.", "Check access permissions, then scan again.")
+        }
+        if key.contains("running") || key.contains("busy") || key.contains("inuse") {
+            return L("사용 중인 앱을 종료한 뒤 다시 검사하세요.", "Quit the app using this item, then scan again.")
+        }
+        if key.contains("changed") || key.contains("missing") || key.contains("vanished") {
+            return L("항목이 바뀌었거나 사라졌어요. 현재 위치를 확인하세요.", "The item changed or disappeared. Check its current location.")
+        }
+        return L("원래 위치와 휴지통을 확인한 뒤 다시 검사하세요.", "Check the original location and Trash before rescanning.")
+    }
+
     static let locale = GlintLanguage.locale
 
     /// "2026. 10. 21."

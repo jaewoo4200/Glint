@@ -176,6 +176,7 @@ public final class CleanupStore {
     public private(set) var diskFreeBefore: ByteCount?
     public private(set) var diskFreeAfter: ByteCount?
 
+    @ObservationIgnored var didMeasure: ((Int64, Int64) -> Void)?
     @ObservationIgnored var sampleFree: (() async -> ByteCount?)?
     private let services: Services
     private let defaults: UserDefaults
@@ -968,7 +969,8 @@ public final class CleanupStore {
         cleaningProgress = DisposalProgress(completed: 0, total: plan.items.count, freedBytes: 0, trashedBytes: 0)
         task = Task { [weak self] in
             guard let self else { return }
-            if !merging, let sampleFree { self.diskFreeBefore = await sampleFree() }
+            let observedBefore = await sampleFree?()
+            if !merging, sampleFree != nil { self.diskFreeBefore = observedBefore }
             guard !Task.isCancelled else { return }
             for await event in services.disposal.execute(plan) {
                 switch event {
@@ -986,7 +988,10 @@ public final class CleanupStore {
                         report = r
                     }
                     removeDisposed(r)
-                    if let sampleFree { diskFreeAfter = await sampleFree() }
+                    if let sampleFree {
+                        diskFreeAfter = await sampleFree()
+                        if let observedBefore, let diskFreeAfter { didMeasure?(observedBefore, diskFreeAfter) }
+                    }
                     guard !Task.isCancelled else { return }
                     holdFinishedScreen(.cleaning)
                     phase = .done

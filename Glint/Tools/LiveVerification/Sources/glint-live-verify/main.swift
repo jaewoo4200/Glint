@@ -4,6 +4,7 @@ import Darwin
 import Foundation
 import GlintCore
 import GlintHelperKit
+import Synchronization
 
 struct Check: Codable {
     let name: String
@@ -142,6 +143,30 @@ struct Failure: Error, CustomStringConvertible {
             try require(await engine.missingTrashEntries([saved]) == [saved], "recheck did not detect restored file")
             try require(try String(contentsOf: file, encoding: .utf8) == token, "put-back content differs")
             return "actual macOS Trash and JSONL result restored the exact inode/content"
+        }
+        await check("automation Trash and restore without directory access") {
+            let source = home.appending(path: "cache/GlintAutomation-\(token).pkg")
+            try write(token, source)
+            let original = try inode(source)
+            let resultURL = Mutex<URL?>(nil)
+            let outcome = await AutomationTrash.move(source, cache: false, run: UUID(), log: log) {
+                var result: NSURL?
+                try FileManager.default.trashItem(at: source, resultingItemURL: &result)
+                resultURL.withLock { $0 = result as URL? }
+                return result as URL?
+            }
+            guard let destination = resultURL.withLock({ $0 }) else { throw Failure("missing Trash URL") }
+            trashMoves.append((source, destination, original))
+            try require(outcome.moved && !outcome.warning, "automation did not verify the Trash receipt")
+            let cold = JSONLDeletionLog(directory: root.appending(path: "logs"))
+            let rows = await cold.recent(days: 1).filter { $0.path == source.path }
+            guard rows.count == 2, let receipt = rows.first(where: { $0.phase == .result }),
+                  receipt.trashedPath == destination.path else { throw Failure("missing automation receipt") }
+            let engine = DisposalEngine(policy: policy, ignoreStore: ignore, log: cold)
+            _ = try await engine.putBack(receipt)
+            try require(try inode(source) == original, "automation inode changed")
+            try require(try String(contentsOf: source, encoding: .utf8) == token, "automation content changed")
+            return "macOS Trash, intent and result, fresh history reader, original inode and content"
         }
         await check("Trash sizing on generated files") {
             let trash = home.appending(path: ".Trash")

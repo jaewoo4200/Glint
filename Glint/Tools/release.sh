@@ -10,9 +10,19 @@ TEAM=VJVTG9T37N # Must agree with GlintHelper.teamID and its XPC client requirem
 MODE="${1:-}"
 die() { echo "release.sh: $*" >&2; exit 1; }
 
+NOTICES="$GLINT_DIR"
+if [[ ! -f "$NOTICES/LICENSE" ]]; then NOTICES="$GLINT_DIR/.."; fi
+for file in LICENSE NOTICE.md; do
+  [[ -s "$NOTICES/$file" && ! -L "$NOTICES/$file" ]] || die "missing license file $file"
+done
+grep -Fq 'MIT License' "$NOTICES/LICENSE" && grep -Fq 'skjing123-sketch' "$NOTICES/LICENSE" || die "missing MIT or Effi attribution"
+
 verify_signature() {
   local app="$1" binary info
   codesign --verify --deep --strict "$app"
+  for file in LICENSE NOTICE.md; do
+    cmp "$NOTICES/$file" "$app/Contents/Resources/$file" || die "incorrect license file $file"
+  done
   local release_tag
   release_tag="$(plutil -extract GlintReleaseTag raw "$app/Contents/Info.plist")"
   if [[ "$MODE" == notarize ]]; then
@@ -97,12 +107,12 @@ fi
 [[ "$MODE" == beta || "$MODE" == rc || "$MODE" == local || "$MODE" == candidate ]] || die "usage: Tools/release.sh beta | rc | local | candidate | notarize CANDIDATE_DIR"
 [[ $# == 1 ]] || die "unexpected arguments"
 VERSION="${GLINT_VERSION:-0.1.0}"
-BUILD="${GLINT_BUILD:-12}"
+BUILD="${GLINT_BUILD:-13}"
 [[ "$VERSION" =~ ^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$ && "$BUILD" =~ ^[1-9][0-9]*$ ]] || die "invalid version/build"
 TAG="v$VERSION"
 if [[ "$MODE" == beta || "$MODE" == rc ]]; then
   if [[ "$MODE" == rc ]]; then
-    NUMBER="${GLINT_RC:-3}"
+    NUMBER="${GLINT_RC:-4}"
   else
     NUMBER="${GLINT_BETA:?Set a new beta number}"
   fi
@@ -147,6 +157,9 @@ python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["status"]=
 python3 "$GLINT_DIR/Tools/release_metadata.py" snapshot "$GLINT_DIR" "$OUT/source-after.json"
 cmp "$OUT/source-before.json" "$OUT/source-after.json" || die "source changed during build; rebuild the candidate"
 ditto "$WORK/build/Build/Products/Release/Glint.app" "$OUT/Glint.app"
+for file in LICENSE NOTICE.md; do
+  install -m 0644 "$NOTICES/$file" "$OUT/Glint.app/Contents/Resources/$file"
+done
 # Xcode can retain the embedded helper when only its signing settings changed. Assemble from the current tool
 # product, then sign inside out with explicit Release entitlements before sealing the outer app.
 executables=(Glint)

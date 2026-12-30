@@ -104,7 +104,9 @@ public final class AlertsStore {
         tasks.append(Task { [weak self, sleep] in
             while !Task.isCancelled {
                 await self?.check(forceTrash: false)
-                do { try await sleep(Self.checkInterval) } catch { return }
+                let process = ProcessInfo.processInfo
+                let constrained = process.isLowPowerModeEnabled || process.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+                do { try await sleep(constrained ? Self.checkInterval * 2 : Self.checkInterval) } catch { return }
             }
         })
         // Whenever Glint becomes active again (the shell re-probes Full Disk Access at the same moment).

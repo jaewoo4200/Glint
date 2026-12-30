@@ -1,4 +1,4 @@
-# Glint RC 3 · 소스에서 빌드하기
+# Glint RC 4 · 소스에서 빌드하기
 
 앱만 설치하려면 [설치 안내](README.md#설치와-확인)에서 앱 ZIP을 받으세요. 직접 빌드할 때는 빌드 스크립트가 Git 커밋을 확인하므로 아래 명령으로 태그를 복제하세요.
 
@@ -7,12 +7,14 @@
 Apple Silicon Mac과 macOS 26 이상, Swift 6.2 이상을 포함한 정식 Xcode, XcodeGen, Python 3, Ruby, Git이 필요합니다. Xcode의 위치가 다르면 `DEVELOPER_DIR`를 지정하세요.
 
 ```sh
-git clone --branch v0.1.0-rc.3 --single-branch https://github.com/jaewoo4200/Glint.git Glint-rc3
-cd Glint-rc3
+git clone --branch v0.1.0-rc.4 --single-branch https://github.com/jaewoo4200/Glint.git Glint-rc4
+cd Glint-rc4
 bash Glint/Tools/release.sh rc
 ```
 
-결과는 `Glint/dist/Glint-0.1.0-12-arm64-rc-*/`에 생깁니다. RC 3는 개발자 계정 없이 임시 서명으로 빌드합니다. 이 명령은 설치된 앱을 교체하지 않습니다. 로컬에서 만든 ZIP은 빌드 환경이나 서명에 따라 게시한 ZIP과 체크섬이 다를 수 있습니다.
+결과는 `Glint/dist/Glint-0.1.0-13-arm64-rc-*/`에 생깁니다. RC 4는 개발자 계정 없이 임시 서명으로 빌드합니다. 이 명령은 설치된 앱을 교체하지 않습니다. 로컬에서 만든 ZIP은 빌드 환경이나 서명에 따라 게시한 ZIP과 체크섬이 다를 수 있습니다.
+
+RC 4는 빌드 13입니다. 앱의 서명된 리소스에 MIT 라이선스와 Effi 출처 고지가 들어갑니다. [자동 검증](.github/workflows/rc-validation.yml)은 격리된 테스트와 ZIP 빌드를 실행한 뒤 서명과 체크섬을 검사합니다. 릴리스 게시는 별도로 진행합니다.
 
 ## 테스트 데이터로 확인하기
 

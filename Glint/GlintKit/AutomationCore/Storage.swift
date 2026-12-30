@@ -19,6 +19,7 @@ public struct StorageItem: Identifiable, Sendable {
 }
 
 public struct TrashResult: Sendable {
+    public var destination: URL? = nil
     public let url: URL
     public let success: Bool
     public let message: String
@@ -85,10 +86,10 @@ private enum StorageFailure: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unsafeRoot: return "홈 폴더 안의 일반 폴더를 선택하세요. 라이브러리, 응용 프로그램, 링크, 외장 경로는 제외됩니다."
-        case .unreadable: return "폴더를 열 수 없습니다. 접근 권한과 경로를 확인하세요."
-        case .changed: return "파일 또는 보호 조건이 변경되었습니다. 다시 검사하세요."
-        case .busy: return "사용 중이거나 사용 여부를 확인할 수 없습니다."
+        case .unsafeRoot: return automationText("홈 폴더 안의 일반 폴더를 선택하세요. 라이브러리, 응용 프로그램, 링크, 외장 경로는 제외됩니다.", "Choose a regular folder in your home directory. Library, Applications, links and external volumes are excluded.")
+        case .unreadable: return automationText("폴더를 열 수 없습니다. 접근 권한과 경로를 확인하세요.", "Cannot open this folder. Check its path and permissions.")
+        case .changed: return automationText("파일 또는 보호 조건이 변경되었습니다. 다시 검사하세요.", "The file or its protection status changed. Scan again.")
+        case .busy: return automationText("사용 중이거나 사용 여부를 확인할 수 없습니다.", "In use or status unavailable.")
         }
     }
 }
@@ -143,7 +144,7 @@ public struct StorageCleaner: Sendable {
     private let runningBundles: @Sendable () -> Set<String>
     private let busy: @Sendable (URL) -> Bool
     private let busyCacheFiles: @Sendable ([URL]) -> Set<URL>
-    private let sendToTrash: @Sendable (URL) throws -> Void
+    private let sendToTrash: @Sendable (URL) throws -> URL?
 
     public init() {
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -156,7 +157,11 @@ public struct StorageCleaner: Sendable {
                   },
                   busy: { Self.inUse($0) },
                   busyCacheFiles: { Self.inUseCacheFiles($0) },
-                  sendToTrash: { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) })
+                  sendToTrash: { source in
+                      var location: NSURL?
+                      try FileManager.default.trashItem(at: source, resultingItemURL: &location)
+                      return location as URL?
+                  })
     }
 
     // Tests use a private home, a clock and an isolated substitute for Finder Trash.
@@ -165,7 +170,7 @@ public struct StorageCleaner: Sendable {
          runningBundles: @escaping @Sendable () -> Set<String>,
          busy: @escaping @Sendable (URL) -> Bool,
          busyCacheFiles: (@Sendable ([URL]) -> Set<URL>)? = nil,
-         sendToTrash: @escaping @Sendable (URL) throws -> Void) {
+         sendToTrash: @escaping @Sendable (URL) throws -> URL?) {
         self.home = home
         self.appFolders = appFolders
         self.clock = clock
@@ -213,8 +218,8 @@ public struct StorageCleaner: Sendable {
         return candidates.map { url, file in
             let app = matchingApp(url, apps: apps)
             let reason = installerProtection(url, app: app, cutoff: cutoff, mounts: mounts, running: running)
-            let detail = app.map { "\($0.lastPathComponent) 이름과 일치 · 설치 여부 직접 확인" }
-                ?? "이름이 일치하는 앱을 찾지 못함"
+            let detail = app.map { automationText("\($0.lastPathComponent) 이름과 일치 · 설치 여부 직접 확인", "Name matches \($0.lastPathComponent) · Verify installation") }
+                ?? automationText("이름이 일치하는 앱을 찾지 못함", "No app with a matching name")
             return makeItem(url, file, detail, reason, .installer(app: app), days)
         }.sorted { $0.bytes > $1.bytes }
     }
@@ -236,7 +241,7 @@ public struct StorageCleaner: Sendable {
                 guard directory(entries) else { continue }
                 let files = try children(entries, limit: remaining)
                 remaining -= files.count
-                let label = "\(browser.name) · \(profile.lastPathComponent) · HTTP 캐시"
+                let label = automationText("\(browser.name) · \(profile.lastPathComponent) · HTTP 캐시", "\(browser.name) · \(profile.lastPathComponent) · HTTP cache")
                 for url in files where browser.acceptsEntry(url.lastPathComponent) {
                     guard let file = metadata(url).flatMap(FileSnapshot.init),
                           file.newest <= cutoff, browser.standalone(url) else { continue }
@@ -263,15 +268,15 @@ public struct StorageCleaner: Sendable {
             }
             do {
                 if case .cache = item.kind, !ready.contains(item.url) { throw StorageFailure.busy }
-                try moveToTrash(item)
-                return TrashResult(url: item.url, success: true, message: "휴지통으로 이동했습니다.")
+                let target = try moveToTrash(item)
+                return TrashResult(destination: target, url: item.url, success: true, message: automationText("휴지통으로 이동했습니다.", "Moved to Trash."))
             } catch {
                 return TrashResult(url: item.url, success: false, message: error.localizedDescription)
             }
         }
     }
 
-    private func moveToTrash(_ item: StorageItem) throws {
+    private func moveToTrash(_ item: StorageItem) throws -> URL? {
         let url = item.url
         let cutoff = clock().addingTimeInterval(-Double(item.days) * 86_400)
         guard item.canTrash, item.snapshot.newest <= cutoff,
@@ -293,7 +298,7 @@ public struct StorageCleaner: Sendable {
         var info = stat()
         guard fstat(fd, &info) == 0, FileSnapshot(info) == item.snapshot,
               metadata(url).flatMap(FileSnapshot.init) == item.snapshot else { throw StorageFailure.changed }
-        try sendToTrash(url)
+        return try sendToTrash(url)
     }
 
     private func makeItem(_ url: URL, _ file: FileSnapshot, _ detail: String, _ reason: String,
@@ -366,20 +371,20 @@ public struct StorageCleaner: Sendable {
     private func installerProtection(_ file: URL, app: URL?, cutoff: Date,
                                      mounts: [URL]?, running: Set<String>) -> String {
         guard let app, directory(app), hasAppExecutable(app), let info = metadata(app) else {
-            return "설치 근거가 부족해 보호합니다."
+            return automationText("설치 근거가 부족해 보호합니다.", "Protected because installation could not be verified.")
         }
         guard max(timestamp(info.st_birthtimespec), timestamp(info.st_ctimespec)) <= cutoff else {
-            return "앱을 설치하거나 변경한 지 얼마 되지 않았습니다."
+            return automationText("앱을 설치하거나 변경한 지 얼마 되지 않았습니다.", "The app was installed or updated recently.")
         }
         if file.pathExtension.lowercased() == "dmg" {
-            guard let mounts else { return "디스크 이미지 연결 상태를 확인하지 못했습니다." }
+            guard let mounts else { return automationText("디스크 이미지 연결 상태를 확인하지 못했습니다.", "Could not verify disk image mount status.") }
             if mounts.contains(where: { image in
                 if image.path.caseInsensitiveCompare(file.path) == .orderedSame { return true }
                 guard let mounted = metadata(image.resolvingSymlinksInPath()), let target = metadata(file)
                 else { return false }
                 return mounted.st_dev == target.st_dev && mounted.st_ino == target.st_ino
             }) {
-                return "현재 연결된 디스크 이미지입니다."
+                return automationText("현재 연결된 디스크 이미지입니다.", "This disk image is mounted.")
             }
         }
         guard !running.contains(where: { $0.lowercased().hasPrefix("com.apple.installer") }), !busy(file)

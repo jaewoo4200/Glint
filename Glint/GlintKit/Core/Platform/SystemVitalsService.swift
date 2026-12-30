@@ -25,6 +25,7 @@ public actor SystemVitalsService: SystemVitalsProviding {
         let state = Mutex<SystemVitals.Network>(.disconnected)
     }
 
+    private var traffic: InterfaceSample?
     private var previousTicks: CPUTicks?
     private let monitor = NWPathMonitor()
     private let network = NetworkBox()
@@ -48,11 +49,19 @@ public actor SystemVitalsService: SystemVitalsProviding {
         let ticks = Self.readCPUTicks()
         let load: Double? = if let previous = previousTicks, let ticks { Self.load(previous: previous, current: ticks) } else { nil }
         if let ticks { previousTicks = ticks }
-        return SystemVitals(memory: Self.readMemory(),
+        var result = SystemVitals(memory: Self.readMemory(),
                             cpu: SystemVitals.CPU(load: load, thermal: Self.thermal(ProcessInfo.processInfo.thermalState)),
                             battery: Self.readBattery(),
                             network: network.state.withLock { $0 },
                             sampledAt: Date())
+        let sample = InterfaceSample.capture()
+        if let traffic { result.rates = sample.rates(since: traffic) }
+        traffic = sample
+        if let disk = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityKey]),
+           let total = disk.volumeTotalCapacity, total > 0, let free = disk.volumeAvailableCapacity {
+            result.diskFraction = min(1, max(0, 1 - Double(free) / Double(total)))
+        }
+        return result
     }
 
     // MARK: Memory
@@ -151,7 +160,9 @@ public actor SystemVitalsService: SystemVitalsProviding {
         } else {
             .acPower
         }
-        return SystemVitals.Battery(percent: percent, state: state)
+        var result = SystemVitals.Battery(percent: percent, state: state)
+        result.health = description[kIOPSBatteryHealthKey] as? String
+        return result
     }
 
     static func readBattery() -> SystemVitals.Battery? {

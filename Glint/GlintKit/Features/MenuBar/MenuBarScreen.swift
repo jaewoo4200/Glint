@@ -31,6 +31,10 @@ public struct MenuBarScreen: View {
     /// The menu bar window, so each opening (it becomes key) re-reads the disk and restarts the sampling loop.
     @State private var host = HostWindowBox()
     /// The standalone window and menu popover may both be visible.
+    @AppStorage("status.showTrends") private var showTrends = true
+    @AppStorage("status.showNetwork") private var showNetwork = true
+    @AppStorage("status.showDevices") private var showDevices = true
+    @AppStorage("status.showPower") private var showPower = true
     @State private var panelID = UUID()
     /// Only the transient status item can lose its anchor. Never move an ordinary user-positioned window.
     private var menuBar: MenuBarPreference?
@@ -48,8 +52,12 @@ public struct MenuBarScreen: View {
         let facts = currentFacts
         VStack(alignment: .leading, spacing: 10) {
             header(MenuBarRules.verdict(facts), desktop: facts.vitals.map { $0.battery == nil } ?? false)
-            suggestion(facts)
-            wells(facts)
+            let available = max(210, (host.window?.screen ?? NSScreen.main)?.visibleFrame.height ?? 740)
+            ViewThatFits(in: .vertical) {
+                readings(facts).fixedSize(horizontal: false, vertical: true)
+                ScrollView { readings(facts) }
+            }
+            .frame(maxHeight: preview ? nil : max(170, available - 202))
             if !preview && model.mode == .live {
                 AutomationControls(model: model.automation, windowID: GlintAutomationWindow.id)
                     .padding(.horizontal, 6)
@@ -178,6 +186,39 @@ public struct MenuBarScreen: View {
 
     // MARK: Wells
 
+    private func readings(_ facts: MenuBarFacts) -> some View {
+        VStack(spacing: Self.gap) {
+            suggestion(facts)
+            wells(facts)
+            if showTrends && !preview {
+                let samples = model.menuBar.history
+                HStack(spacing: 14) {
+                    trend("CPU", samples.compactMap(\.cpu.load))
+                    trend("RAM", samples.map(\.memory.usedFraction))
+                    trend(L("디스크", "Disk"), samples.compactMap(\.diskFraction))
+                }.padding(.horizontal, 6)
+            }
+        }
+    }
+
+    private func trend(_ label: String, _ points: [Double]) -> some View {
+        HStack(spacing: 6) {
+            Text(label).font(.caption.bold())
+            Canvas { context, size in
+                guard points.count > 1 else { return }
+                var path = Path()
+                for (index, value) in points.enumerated() {
+                    let point = CGPoint(x: size.width * Double(index) / Double(points.count - 1),
+                                        y: 1 + (size.height - 2) * (1 - value))
+                    if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                }
+                context.stroke(path, with: .color(p.accentText), lineWidth: 1.5)
+            }.frame(height: 19)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(points.last?.formatted(.percent.precision(.fractionLength(0))) ?? "—")
+    }
+
     private func wells(_ facts: MenuBarFacts) -> some View {
         let vitals = facts.vitals
         return VStack(spacing: Self.gap) {
@@ -204,17 +245,24 @@ public struct MenuBarScreen: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: Self.gap) {
-                MenuBarWell(text: MenuBarRules.batteryWell(vitals?.battery, read: vitals != nil), symbol: MenuBarText.powerIcon(vitals))
+                if showPower {
+                    MenuBarWell(text: MenuBarRules.batteryWell(vitals?.battery, read: vitals != nil), symbol: MenuBarText.powerIcon(vitals))
+                }
                 MenuBarWell(text: MenuBarRules.cpuWell(load: facts.cpuLoad, thermal: vitals?.cpu.thermal,
                                                        measuring: !preview || model.menuBar.isSampling), symbol: "cpu")
             }
             .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: Self.gap) {
-                networkLine(vitals?.network)
+                if showNetwork { networkLine(vitals?.network) }
                 trashWell(facts)
             }
             .fixedSize(horizontal: false, vertical: true)
-            MenuBarDevicesWellView(well: MenuBarRules.devicesWell(facts.devices, reading: !preview || model.menuBar.isSampling))
+            if showPower, let health = vitals?.battery?.health {
+                Text(L("배터리 상태 · ", "Battery health · ") + health).font(.caption)
+            }
+            if showDevices {
+                MenuBarDevicesWellView(well: MenuBarRules.devicesWell(facts.devices, reading: !preview || model.menuBar.isSampling))
+            }
         }
     }
 
@@ -279,6 +327,10 @@ public struct MenuBarScreen: View {
         let line = MenuBarText.network(network)
         return VStack(alignment: .leading, spacing: 5) {
             StatusCardTitle(symbol: line.symbol, title: L("네트워크", "Network"))
+            if !preview, let rates = model.menuBar.history.last?.rates {
+                Text("↓ \(rates.received.formatted(.byteCount(style: .decimal)))/s  ↑ \(rates.sent.formatted(.byteCount(style: .decimal)))/s")
+                    .font(.caption.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.78)
+            }
             Text(line.words)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(line.warns ? p.warningText : p.textSecondary)
@@ -419,6 +471,24 @@ public struct MenuBarScreen: View {
 
     private var footer: some View {
         HStack(spacing: 10) {
+            if !preview {
+                Menu {
+                    Button(L("빠른 점검", "Quick checkup")) {
+                        guard !model.isShowingSheet, model.checkupBlocker == nil else { return }
+                        let prior = model.clutter.focusCommonFolders
+                        model.clutter.focusCommonFolders = true
+                        startCheckup()
+                        model.clutter.focusCommonFolders = prior
+                    }.disabled(model.isShowingSheet || model.checkupBlocker != nil)
+                    Divider()
+                    Toggle(L("사용량 추이", "Trends"), isOn: $showTrends)
+                    Toggle(L("전원", "Power"), isOn: $showPower)
+                    Toggle(L("네트워크", "Network"), isOn: $showNetwork)
+                    Toggle(L("연결 기기", "Devices"), isOn: $showDevices)
+                } label: { Image(systemName: "slider.horizontal.3") }
+                .menuStyle(.borderlessButton).fixedSize()
+                .accessibilityLabel(L("표시 옵션", "Display options"))
+            }
             Button(action: showSettings) {
                 Image(systemName: "gearshape").frame(width: 18, height: 20)
             }

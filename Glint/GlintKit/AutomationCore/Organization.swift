@@ -18,6 +18,41 @@ public struct MoveResult: Sendable, Identifiable, Codable {
     public let success: Bool
     public let message: String
     fileprivate let record: OrganizationRecord?
+    public var canUndo: Bool { success && record != nil }
+}
+
+/// Persist only enough information to recognize a completed rename after an interruption.
+/// Recovery never moves files. A later explicit Undo still runs all the normal guards.
+public struct PendingOrganization: Codable, Sendable {
+    let root: URL
+    let name: String
+    private let before: OrganizationRecord
+    public init(_ item: OrganizationItem) {
+        root = item.source.deletingLastPathComponent()
+        name = item.source.lastPathComponent
+        before = item.record
+    }
+
+    public func recover() throws -> MoveResult? {
+        guard let category = Organizer.category(for: name) else { throw OrganizationError.changed }
+        let base = try OrganizationDirectory(root: root)
+        guard base.id == before.root else { throw OrganizationError.changed }
+        if let existing = try? base.candidate(name, now: Date()), existing.node == before.file.node {
+            return nil
+        }
+        try base.requireVacancy(name)
+        guard let folder = try base.subfolder(category, create: false),
+              before.folder == nil || before.folder == folder.id else { throw OrganizationError.changed }
+        let after = try folder.candidate(name, now: Date())
+        guard after.node == before.file.node, after.bytes == before.file.bytes,
+              after.modified == before.file.modified, after.modifiedNS == before.file.modifiedNS else {
+            throw OrganizationError.changed
+        }
+        return MoveResult(id: UUID(), source: root.appendingPathComponent(name),
+                          destination: root.appendingPathComponent(category).appendingPathComponent(name),
+                          success: true, message: automationText("복원 정보를 복구했습니다.", "Recovered undo details."),
+                          record: .init(root: base.id, folder: folder.id, file: after))
+    }
 }
 
 // A path alone cannot distinguish an original file from a new one with the same name.
@@ -64,12 +99,12 @@ private enum OrganizationError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unsafeFolder: return "개인 폴더를 선택하세요. 시스템 폴더, 앱 내부, 숨김 폴더와 링크는 제외됩니다."
-        case .unavailable: return "폴더를 읽을 수 없습니다. 접근 권한과 경로를 확인하세요."
-        case .changed: return "파일 또는 폴더가 변경되어 건너뛰었습니다."
-        case .collision: return "대상에 같은 이름이 있어 건너뛰었습니다."
-        case .inUse: return "사용 중이거나 잠긴 파일은 이동하지 않습니다."
-        case .failed: return "안전하게 이동할 수 없어 건너뛰었습니다."
+        case .unsafeFolder: return automationText("개인 폴더를 선택하세요. 시스템 폴더, 앱 내부, 숨김 폴더와 링크는 제외됩니다.", "Choose a personal folder. System folders, app contents, hidden folders and links are excluded.")
+        case .unavailable: return automationText("폴더를 읽을 수 없습니다. 접근 권한과 경로를 확인하세요.", "Cannot read this folder. Check its path and permissions.")
+        case .changed: return automationText("파일 또는 폴더가 변경되어 건너뛰었습니다.", "The file or folder changed and was skipped.")
+        case .collision: return automationText("대상에 같은 이름이 있어 건너뛰었습니다.", "A name conflict at the destination prevented this move.")
+        case .inUse: return automationText("사용 중이거나 잠긴 파일은 이동하지 않습니다.", "Locked or busy files stay in place.")
+        case .failed: return automationText("안전하게 이동할 수 없어 건너뛰었습니다.", "Skipped because the file could not be moved safely.")
         }
     }
 }
@@ -162,8 +197,8 @@ public struct Organizer: Sendable {
             var info = stat()
             let canUndo = !undo && fstat(lock, &info) == 0 && NodeID(info) == record.file.node
             let after = canUndo ? OrganizationRecord(root: base.id, folder: categoryDir.id, file: FileVersion(info)) : nil
-            let message = undo ? "원래 위치로 복원했습니다." :
-                (canUndo ? "이동했습니다." : "이동했지만 복원 정보를 확인하지 못했습니다.")
+            let message = undo ? automationText("원래 위치로 복원했습니다.", "Restored to the original location.") :
+                (canUndo ? automationText("이동했습니다.", "Moved.") : automationText("이동했지만 복원 정보를 확인하지 못했습니다.", "Moved, but undo information could not be verified."))
             return MoveResult(id: UUID(), source: source, destination: destination, success: true,
                               message: message, record: after)
         } catch {
@@ -172,7 +207,7 @@ public struct Organizer: Sendable {
         }
     }
 
-    private static func category(for name: String) -> String? {
+    fileprivate static func category(for name: String) -> String? {
         let lower = name.lowercased()
         guard !name.hasPrefix("."), !name.hasPrefix("~"), !name.contains("/"),
               !name.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else { return nil }

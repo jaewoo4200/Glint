@@ -9,6 +9,7 @@ import Darwin
 import Foundation
 
 public struct ClutterScanner: ClutterScanning {
+    private let memo = DigestMemo()
     private let policy: SafetyPolicy
     private let now: @Sendable () -> Date
     private let fullDiskAccess: @Sendable () async -> FullDiskAccessStatus
@@ -32,12 +33,15 @@ public struct ClutterScanner: ClutterScanning {
     public func scan(_ request: ClutterRequest) -> AsyncStream<ClutterEvent> {
         AsyncStream(bufferingPolicy: .bufferingNewest(8)) { continuation in
             let task = Task.detached(priority: .utility) {
+                defer { request.session?.finish() }
                 let fda = await fullDiskAccess()
                 let listsDownloads = request.roots.contains { if case .clutter(.downloads) = $0 { true } else { false } }
                 let running = listsDownloads ? await IncompleteDownloadRules.runningBrowsers(runningApps) : []
+                let low = ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
                 let walker = ClutterWalker(request: request, policy: policy, now: now(), fullDiskAccess: fda,
-                                           runningBrowsers: running, hashConcurrency: hashConcurrency,
+                                           runningBrowsers: running, hashConcurrency: low ? 1 : hashConcurrency,
                                            continuation: continuation)
+                walker.memo = memo
                 await walker.run()
                 continuation.finish()
             }
@@ -67,6 +71,7 @@ final class ClutterWalker {
     }
     struct DuplicateSet { let digest: String; let members: [Seen]; let bytes: Int64 }
 
+    var memo: DigestMemo?
     let request: ClutterRequest
     let policy: SafetyPolicy
     let environment: EngineEnvironment
@@ -175,8 +180,8 @@ final class ClutterWalker {
             return
         }
         let limits = WalkLimits(maxEntries: 200_000, maxDepth: 32)
-        for entry in entries {
-            if Task.isCancelled { return }
+        for (offset, entry) in entries.enumerated() {
+            if Task.isCancelled || (offset.isMultiple(of: 256) && request.session?.proceed() == false) { return }
             let childPath = root.canonicalPath + "/" + entry.name
             if entry.error != 0 {
                 issues.record(ScanIssueKind(errno: entry.error, ownerIsCurrentUser: entry.ownerUID == getuid()), path: childPath)
@@ -206,7 +211,7 @@ final class ClutterWalker {
 
     private func walk(_ dir: borrowing DirHandle, fsid: UInt64, root: AllowedRoot, relative: [String],
                       depth: Int, dirPath: String, scope: SafetyPolicy.DenyScope) {
-        if Task.isCancelled || depth > 64 { return }
+        if Task.isCancelled || depth > 64 || request.session?.proceed() == false { return }
         let entries: [DirectoryEntry]
         switch DirectoryLister.list(dir) {
         case .success(let e): entries = e
@@ -214,22 +219,25 @@ final class ClutterWalker {
             issues.record(ScanIssueKind(errno: e.code, ownerIsCurrentUser: nil), path: dirPath)
             return
         }
-        for entry in entries {
-            if Task.isCancelled { return }
+        for (offset, entry) in entries.enumerated() {
+            if Task.isCancelled || (offset.isMultiple(of: 256) && request.session?.proceed() == false) { return }
             if entry.error != 0 {
                 issues.record(ScanIssueKind(errno: entry.error, ownerIsCurrentUser: entry.ownerUID == getuid()), path: dirPath + "/" + entry.name)
                 continue
             }
             switch entry.kind {
             case .directory:
+                if request.skipBuildFolders && ["node_modules", ".build", "DerivedData", ".gradle", ".next", "Pods", ".venv"].contains(entry.name) { continue }
                 if depth == 0, request.focusCommonFolders, root.kind == .clutter(.home),
                    !ClutterRequest.commonFolders.contains(entry.name) { continue }
                 let childPath = dirPath + "/" + entry.name
                 if request.ignore.isIgnored(path: childPath) { continue }
                 let decision = policy.denyMatch(child: entry.name, in: scope, parentPath: dirPath, diskMap: false)
                 if let match = decision.match, match.match != .exact { continue }
+                let started = ContinuousClock.now
                 descend(dir, into: entry, path: childPath, fsid: fsid, root: root, relative: relative + [entry.name],
                         depth: depth, scope: decision.childScope)
+                if depth == 0 { request.session?.record(entry.name, time: .now - started) }
             case .file:
                 // Do not allocate a relative path, string key or Seen for the common tiny-file case.
                 let checkPath = !request.ignore.rules.isEmpty

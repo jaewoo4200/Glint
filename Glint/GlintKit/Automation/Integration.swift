@@ -1,18 +1,24 @@
+import GlintAutomationCore
 import SwiftUI
 
 public struct AutomationDashboard: View {
     @ObservedObject private var model: AutomationModel
-    public init(model: AutomationModel) { self.model = model }
+    @State private var panelID = UUID()
+    private let inline: Bool
+    public init(model: AutomationModel, inline: Bool = false) {
+        self.model = model
+        self.inline = inline
+    }
 
     public var body: some View {
-        Dashboard()
+        Dashboard(inline: inline)
             .environmentObject(model)
             .onAppear {
-                model.panelVisible = true
+                model.panels.insert(panelID)
                 model.start()
                 if model.busy == nil { model.refresh() }
             }
-            .onDisappear { model.panelVisible = false }
+            .onDisappear { model.panels.remove(panelID) }
     }
 }
 
@@ -32,11 +38,11 @@ public struct AutomationControls: View {
                 openWindow(id: windowID)
                 NSApp.activate()
             } label: {
-                Label("자동화", systemImage: "bolt.circle")
+                Label(automationText("자동화", "Automation"), systemImage: "bolt.circle")
             }
             Spacer()
-            Button(model.preferences.paused ? "자동 작업 재개" : "자동 작업 일시 정지") {
-                model.preferences.paused.toggle()
+            Button(model.preferences.paused ? automationText("자동 작업 재개", "Resume automation") : automationText("자동 작업 일시 정지", "Pause automation")) {
+                model.togglePause()
             }
         }
         .buttonStyle(.borderless)

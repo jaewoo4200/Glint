@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import GlintCore
+import GlintAutomation
 import SwiftUI
 
 /// The main window (research/design/DESIGN.md §2, §10.1, §11): system sidebar (already Liquid Glass) over the
@@ -32,11 +33,11 @@ public struct ShellView: View {
             // in one glass capsule and ignored the ToolbarSpacer between the module's group and [기록][설정].
             detail
                 .toolbar {
-                    ShellToolbar(actions: model.shownToolbarActions, showHistory: { model.showHistory = true },
+                    ShellToolbar(actions: model.showAutomation ? [] : model.shownToolbarActions, showHistory: { model.showHistory = true },
                                  showUtility: model.openUtility, utilityEnabled: model.canOpenUtility)
                 }
         }
-        .disabled(model.automationBusy)
+        .disabled(model.automationBusy && !model.showAutomation)
         .navigationTitle(Text(model.windowTitle))
         .toolbar(removing: .title)
         // No opaque toolbar band over the aurora (DESIGN.md §11); the title stays for the Window menu and VoiceOver.
@@ -76,12 +77,17 @@ public struct ShellView: View {
     /// state. The bar lives outside the switch so its pills morph across modules (§4.4).
     private var detail: some View {
         ZStack {
-            ModuleScreen(module: model.selectedModule)
+            if model.showAutomation && model.mode == .live {
+                AutomationDashboard(model: model.automation, inline: true)
+                    .padding(.horizontal, 16).padding(.bottom, 16)
+            } else {
+                ModuleScreen(module: model.selectedModule)
                 .id(model.selectedModule)
                 .transition(a.reduceMotion ? AnyTransition.opacity : AnyTransition.opacity.combined(with: .offset(y: 8)))
+            }
         }
         .animation(.easeOut(duration: GlintTheme.Motion.standard), value: model.selectedModule)
-        .overlay(alignment: .bottom) { ShellActionBar(namespace: barNamespace) }
+        .overlay(alignment: .bottom) { if !model.showAutomation { ShellActionBar(namespace: barNamespace) } }
         // The sky drifts only behind the screen whose own scan runs (idle screens stay still, DESIGN.md §7).
         .background {
             GlintBackdrop(intensity: model.backdropIntensity, animated: model.isScanning(model.selectedModule))
@@ -212,14 +218,28 @@ struct ShellSidebar: View {
     @GlintA11yState private var a
 
     var body: some View {
-        @Bindable var model = model
         let english = model.settings.showEnglishLabels && !GlintLanguage.english
         let disk = model.diskStatus
-        List(Module.allCases, selection: $model.selectedModule) { module in
-            Label(english ? "\(module.plainTitle) · \(module.eyebrowEnglish)" : module.plainTitle, systemImage: module.symbol)
-                // Tabular digits so the badge does not change width as the review selection moves (DESIGN.md §4.2).
-                .badge(model.badge(for: module).map { Text($0).monospacedDigit() })
-                .tag(module)
+        List(selection: Binding<String?>(get: {
+            model.showAutomation ? "automation" : model.selectedModule.rawValue
+        }, set: { selected in
+            guard let selected else { return }
+            if selected == "automation" { model.showAutomation = true }
+            else if let module = Module(rawValue: selected) { model.select(module) }
+        })) {
+            ForEach(Module.allCases) { module in
+                Label(english ? "\(module.plainTitle) · \(module.eyebrowEnglish)" : module.plainTitle, systemImage: module.symbol)
+                    // Tabular digits so the badge does not change width as the review selection moves (DESIGN.md §4.2).
+                    .badge(model.badge(for: module).map { Text($0).monospacedDigit() })
+                    .tag(module.rawValue)
+            }
+            if model.mode == .live {
+                Divider()
+                Label(L("자동화", "Automation"), systemImage: "bolt.circle").tag("automation")
+                Button { model.showHistory = true } label: {
+                    Label(L("정리 기록", "Cleanup History"), systemImage: "clock.arrow.circlepath")
+                }.buttonStyle(.plain).disabled(model.automationBusy)
+            }
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .top, spacing: 0) {

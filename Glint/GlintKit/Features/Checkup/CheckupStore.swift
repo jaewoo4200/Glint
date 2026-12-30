@@ -195,6 +195,7 @@ public final class CheckupStore {
     let applications: ApplicationsStore
     let performance: PerformanceStore
     private var performanceReport: PerformanceStore.Report?
+    @ObservationIgnored var didMeasure: ((Int64, Int64) -> Void)?
     @ObservationIgnored var sampleFree: (() async -> ByteCount?)?
     private let services: Services
     private var task: Task<Void, Never>?
@@ -557,6 +558,7 @@ public final class CheckupStore {
         // The menu bar can start a scan while a sheet is up: the sheet describes the old scan, so it goes.
         pendingPlan = nil
         clutter.startOver()   // a stale 잡동사니 result must not read as this scan's
+        let focused = clutter.focusCommonFolders
         let initialAppsScan = applications.resultSetID
         let initialPerformanceScan = performance.scannedAt
         task = Task { [weak self] in
@@ -583,7 +585,10 @@ public final class CheckupStore {
             guard !Task.isCancelled else { return }
             if clutter.phase == .idle {
                 ownScan = .clutter
+                let prior = clutter.focusCommonFolders
+                clutter.focusCommonFolders = focused
                 clutter.startScan()
+                clutter.focusCommonFolders = prior
                 await clutter.awaitTask()
                 guard !Task.isCancelled else { return }
                 ownScan = nil
@@ -808,7 +813,8 @@ public final class CheckupStore {
         let started = now()
         task = Task { [weak self] in
             guard let self, !Task.isCancelled else { return }
-            if !plan.isRetry, let sampleFree { self.diskFreeBefore = await sampleFree() }
+            let observedBefore = await sampleFree?()
+            if !plan.isRetry, sampleFree != nil { self.diskFreeBefore = observedBefore }
             guard !Task.isCancelled else { return }
             if let p = plan.cleanup, !p.items.isEmpty {
                 current = .cleanup
@@ -853,7 +859,10 @@ public final class CheckupStore {
             current = nil
             let end = now()
             runElapsed += end.timeIntervalSince(started)
-            if let sampleFree { diskFreeAfter = await sampleFree() }
+            if let sampleFree {
+                diskFreeAfter = await sampleFree()
+                if let observedBefore, let diskFreeAfter { didMeasure?(observedBefore, diskFreeAfter) }
+            }
             guard !Task.isCancelled else { return }
             runFinishedAt = end
             phase = .done

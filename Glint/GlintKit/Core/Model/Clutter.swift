@@ -5,6 +5,8 @@ public struct ClutterRequest: Sendable {
     /// Opt-in. Home-level files and these six subtrees still receive every content check.
     public static let commonFolders: Set<String> = ["Desktop", "Documents", "Downloads", "Movies", "Music", "Pictures"]
     public var focusCommonFolders = false
+    public var skipBuildFolders = false
+    public var session: ClutterSession?
     public var roots: [RootKind]                 // .clutter(.home) for now
     public var largeThreshold: ByteCount         // files at or above are "large"
     public var oldThreshold: Duration            // creation, modification and recorded access must all predate the cutoff

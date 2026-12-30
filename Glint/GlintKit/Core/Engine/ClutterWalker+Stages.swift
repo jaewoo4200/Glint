@@ -49,10 +49,11 @@ extension ClutterWalker {
                 samples.append(contentsOf: members)
             }
         }
+        let cache = memo, session = request.session
         var sampled = 0
         var heads = [String?](repeating: nil, count: samples.count)
         await BoundedParallel.forEach(samples.map(\.ref), limit: hashConcurrency,
-                                      work: { ClutterContent.digest(of: $0, limit: Self.headDigestBytes) }) { index, digest in
+                                      work: { ClutterContent.digest(of: $0, limit: Self.headDigestBytes, cache: cache, session: session) }) { index, digest in
             heads[index] = digest
             sampled += 1
             duplicatePass = .samples(sampled, of: samples.count)
@@ -74,7 +75,7 @@ extension ClutterWalker {
         let flat = headSets.flatMap(\.members)
         var full = [String?](repeating: nil, count: flat.count)
         await BoundedParallel.forEach(flat.map(\.ref), limit: hashConcurrency,
-                                      work: { ClutterContent.digest(of: $0, limit: nil) }) { index, digest in
+                                      work: { ClutterContent.digest(of: $0, limit: nil, cache: cache, session: session) }) { index, digest in
             full[index] = digest
             if digest == nil { recordUnreadable(flat[index]) }
             filesHashed += 1
@@ -123,8 +124,10 @@ extension ClutterWalker {
         imagesToCompare = compared.count
         var members: [SimilarImageGrouping.Member?] = Array(repeating: nil, count: compared.count)
         let minimumShortSide = request.similarMinimumShortSide
-        await BoundedParallel.forEach(compared.map(\.ref), limit: SimilarImageRules.defaultDecodeConcurrency, work: { ref in
-            ClutterContent.fingerprint(of: ref, maxBytes: SimilarImageRules.maximumBytes, minimumShortSide: minimumShortSide)
+        let session = request.session
+        await BoundedParallel.forEach(compared.map(\.ref), limit: min(hashConcurrency, SimilarImageRules.defaultDecodeConcurrency), work: { ref -> ImageFingerprint.Reading in
+            guard session?.proceed() != false else { return .unreadable }
+            return ClutterContent.fingerprint(of: ref, maxBytes: SimilarImageRules.maximumBytes, minimumShortSide: minimumShortSide)
         }) { index, reading in
             imagesCompared += 1
             progress(phase: .comparingImages, path: compared[index].path)

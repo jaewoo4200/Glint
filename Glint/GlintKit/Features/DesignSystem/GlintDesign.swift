@@ -1465,7 +1465,7 @@ private struct GlintPill<Label: View>: View {
     @Environment(\.glintMotionTimeScale) private var timeScale
     @GlintA11yState private var a
     @State private var hovering = false
-    private var preview = GlintPreviewState()
+    fileprivate var preview = GlintPreviewState()
 
     var body: some View {
         // Disabled never uses opacity on glass: it drops the tint and uses the disabled ink.
@@ -1553,7 +1553,7 @@ private struct GlintInlineButton<Label: View>: View {
     @Environment(\.glintMotionTimeScale) private var timeScale
     @GlintA11yState private var a
     @State private var hovering = false
-    private var preview = GlintPreviewState()
+    fileprivate var preview = GlintPreviewState()
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: GlintTheme.Radius.control, style: .continuous)
@@ -1607,7 +1607,7 @@ private struct GlintGhostButton<Label: View>: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.glintMotionTimeScale) private var timeScale
     @State private var hovering = false
-    private var preview = GlintPreviewState()
+    fileprivate var preview = GlintPreviewState()
 
     var body: some View {
         let shape = Capsule()
@@ -1679,7 +1679,7 @@ private struct GlintRowChrome: ViewModifier {
     @Environment(\.glintMotionTimeScale) private var timeScale
     @GlintA11yState private var a
     @State private var hovering = false
-    private var preview = GlintPreviewState()
+    fileprivate var preview = GlintPreviewState()
 
     func body(content: Content) -> some View {
         let hovered = hovering || preview.hovered(ownID)
@@ -1744,7 +1744,7 @@ private struct GlintTileButton<Label: View>: View {
     @Environment(\.glintPreviewID) private var scopeID
     @Environment(\.glintMotionTimeScale) private var timeScale
     @State private var hovering = false
-    private var preview = GlintPreviewState()
+    fileprivate var preview = GlintPreviewState()
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: GlintTheme.Radius.tile, style: .continuous)

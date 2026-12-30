@@ -30,7 +30,11 @@ def source_snapshot(root):
                    'GlintKit/AutomationCore', 'GlintKit/Automation', 'GlintKit/Fakes', 'GlintKit/Features'):
         files.extend(p for p in (root / folder).rglob('*') if p.is_file() and p.name != '.DS_Store')
     files += [root / p for p in ('project.yml', 'Signing.xcconfig', 'GlintKit/Package.swift')]
-    return {str(p.relative_to(root)): digest(p) for p in sorted(files)}
+    snapshot = {str(p.relative_to(root)): digest(p) for p in sorted(files)}
+    notices = root if (root / "LICENSE").is_file() else root.parent
+    for name in ("LICENSE", "NOTICE.md"):
+        snapshot[name] = digest(notices / name)
+    return snapshot
 
 
 def app_digest(app):
@@ -82,7 +86,7 @@ def check_paths(app, mode):
     names = ['Glint'] if mode != 'local' else ['Glint', 'GlintHelper']
     if mode != 'local':
         allowed = {'Info.plist', 'PkgInfo', 'MacOS/Glint', 'Resources/Assets.car',
-                   'Resources/AppIcon.icns', '_CodeSignature/CodeResources',
+                   'Resources/AppIcon.icns', '_CodeSignature/CodeResources', 'Resources/LICENSE', 'Resources/NOTICE.md',
                    'Resources/en.lproj/InfoPlist.strings', 'Resources/ko.lproj/InfoPlist.strings'}
         contents = app / 'Contents'
         files = {f.relative_to(contents).as_posix() for f in contents.rglob('*') if f.is_file()}

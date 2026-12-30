@@ -80,6 +80,11 @@ public final class HistoryStore {
     private let services: Services
 
     private let defaults: UserDefaults?
+    private(set) var ledger = SpaceLedger()
+    func observeSpace(_ before: Int64, _ after: Int64) {
+        ledger.record(before: before, after: after)
+        if let data = try? JSONEncoder().encode(ledger) { defaults?.set(data, forKey: "history.space.v1") }
+    }
     public private(set) var incomplete = false
     public private(set) var damaged = false
     public private(set) var expiryFailed = false
@@ -91,6 +96,8 @@ public final class HistoryStore {
     public init(services: Services, defaults: UserDefaults? = nil) {
         self.services = services
         self.defaults = defaults
+        if let data = defaults?.data(forKey: "history.space.v1"),
+           let saved = try? JSONDecoder().decode(SpaceLedger.self, from: data) { ledger = saved }
         retention = defaults?.integer(forKey: "history.retention") ?? 0
     }
 

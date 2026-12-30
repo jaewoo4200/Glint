@@ -70,7 +70,7 @@ public struct DocumentGuard: Sendable {
             blocked.insert(doc.id)
             return DocumentSnapshot(id: doc.id, appID: doc.appID, pid: doc.pid, name: doc.name,
                                     url: doc.url, modified: true,
-                                    reason: "디스크의 파일이 변경되었습니다. 원래 앱에서 직접 확인하고 저장하세요.",
+                                    reason: automationText("디스크의 파일이 변경되었습니다. 원래 앱에서 직접 확인하고 저장하세요.", "The file changed on disk. Review and save it in its original app."),
                                     launched: doc.launched, stamp: doc.stamp)
         }
         versions = next
@@ -121,14 +121,14 @@ private enum DocumentError: LocalizedError {
     case unnamedCollection(Int)
     var errorDescription: String? {
         switch self {
-        case .unavailable: return "지원 앱이 종료되었거나 다시 실행되었습니다."
-        case .consent: return "앱의 자동화 권한을 확인하세요."
-        case .invalidResponse: return "앱에서 문서 상태를 확인할 수 없습니다."
-        case .unnamedCollection(let count): return "열린 문서 \(count)개의 이름을 확인할 수 없어 해당 문서 처리와 앱 종료를 보류합니다."
-        case .changed: return "문서나 앱 상태가 바뀌어 작업을 중단했습니다."
-        case .blocked: return "안전하게 처리할 수 없는 문서입니다."
-        case .unconfirmed: return "작업 결과를 확인하지 못했습니다. 해당 앱에서 확인하세요."
-        case .event(let status): return "앱에 요청을 전달하지 못했습니다 (\(status))."
+        case .unavailable: return automationText("지원 앱이 종료되었거나 다시 실행되었습니다.", "The supported app quit or restarted.")
+        case .consent: return automationText("앱의 자동화 권한을 확인하세요.", "Check Automation permission for the app.")
+        case .invalidResponse: return automationText("앱에서 문서 상태를 확인할 수 없습니다.", "The app could not report its document state.")
+        case .unnamedCollection(let count): return automationText("열린 문서 \(count)개의 이름을 확인할 수 없어 해당 문서 처리와 앱 종료를 보류합니다.", "Cannot identify \(count) open documents. Document actions and quitting are deferred.")
+        case .changed: return automationText("문서나 앱 상태가 바뀌어 작업을 중단했습니다.", "The document or app changed. The action was stopped.")
+        case .blocked: return automationText("안전하게 처리할 수 없는 문서입니다.", "This document cannot be safely processed.")
+        case .unconfirmed: return automationText("작업 결과를 확인하지 못했습니다. 해당 앱에서 확인하세요.", "Could not verify the result. Check the app.")
+        case .event(let status): return automationText("앱에 요청을 전달하지 못했습니다 (\(status)).", "Request to app failed (\(status)).")
         }
     }
 }
@@ -194,7 +194,7 @@ private struct MacDocumentConnection: DocumentConnection {
 /// system permission prompt must never be awaited from the main thread.
 public struct DocumentAdapter: Sendable {
     public static let supported: [DocumentApp] = [
-        DocumentApp("com.apple.TextEdit", "텍스트 편집기", ["txt", "rtf"], path: "ppth"),
+        DocumentApp("com.apple.TextEdit", automationText("텍스트 편집기", "TextEdit"), ["txt", "rtf"], path: "ppth"),
         DocumentApp("com.microsoft.Word", "Word", ["docx"], path: "1500", state: "1303",
                     readOnly: "1556", password: "1365"),
         DocumentApp("com.microsoft.Excel", "Excel", ["xlsx"], kind: "X141", path: "1773",
@@ -258,6 +258,7 @@ public struct DocumentAdapter: Sendable {
         if !saving {
             event.setParam(Descriptor(enumCode: OSType(kAEAsk)), forKeyword: AEKeyword(keyAESaveOptions))
         }
+        guard !Task.isCancelled else { throw DocumentError.blocked }
         _ = try target.send(event)
         do {
             let after: [String]
@@ -404,7 +405,7 @@ private struct Session {
                                                              .widthInsensitive]) == .orderedSame
         }
         if ambiguous {
-            return snapshot(nil, true, reason: "같은 이름의 문서가 있어 상태를 확인할 수 없습니다.")
+            return snapshot(nil, true, reason: automationText("같은 이름의 문서가 있어 상태를 확인할 수 없습니다.", "Several documents have the same name."))
         }
         let object = try named(name)
         guard try get(OSType(pName), of: object).stringValue == name else { throw DocumentError.changed }
@@ -420,18 +421,18 @@ private struct Session {
         let stamp = url.flatMap { DocumentStamp($0, home: home) }
         if let url {
             if url.lastPathComponent != name && url.deletingPathExtension().lastPathComponent != name {
-                reason = "문서 이름과 파일 이름이 달라 제외했습니다."
+                reason = automationText("문서 이름과 파일 이름이 달라 제외했습니다.", "The document and file names differ.")
             } else if stamp == nil {
-                reason = "홈 폴더의 쓰기 가능한 로컬 파일만 지원합니다."
+                reason = automationText("홈 폴더의 쓰기 가능한 로컬 파일만 지원합니다.", "Only writable local files in your home folder are supported.")
             } else if !app.formats.contains(url.pathExtension.lowercased()) {
-                reason = "이 파일 형식은 자동 처리하지 않습니다."
+                reason = automationText("이 파일 형식은 자동 처리하지 않습니다.", "This format is excluded from automation.")
             } else if let key = app.readOnly, try boolean(key, of: object) {
-                reason = "읽기 전용 문서입니다."
+                reason = automationText("읽기 전용 문서입니다.", "Read-only document.")
             } else if let key = app.password, try boolean(key, of: object) {
-                reason = "암호로 보호된 문서입니다."
+                reason = automationText("암호로 보호된 문서입니다.", "Password-protected document.")
             }
         } else {
-            reason = "저장 위치가 확인되지 않아 제외했습니다."
+            reason = automationText("저장 위치가 확인되지 않아 제외했습니다.", "The save location could not be verified.")
         }
         // Read this last. A missing or non-boolean flag must never imply 'clean'.
         let flag = try boolean(app.state, of: object)

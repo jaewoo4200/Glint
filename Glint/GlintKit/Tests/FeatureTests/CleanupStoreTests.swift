@@ -585,7 +585,9 @@ import Testing
 
     @Test func actualFreeSpaceIsFreshAndNeverSubstitutesTheFooter() async throws {
         let store = await scanned()
-        var samples: [ByteCount?] = [9000, 7000, nil]
+        var samples: [ByteCount?] = [9000, 7000, 8000, nil]
+        var measurements: [Int64] = []
+        store.didMeasure = { measurements.append($1 - $0) }
         store.sampleFree = { samples.removeFirst() }
         store.requestSelectionPlan()
         _ = try await pendingPlan(store)
@@ -598,6 +600,7 @@ import Testing
         store.clean(await store.plan(for: []), merging: true)
         await store.awaitTask()
         #expect(store.diskFreeBefore == 9000 && store.diskFreeAfter == nil)
+        #expect(measurements == [-2000])
         #expect(samples.isEmpty)
     }
 
@@ -767,15 +770,20 @@ import Testing
     }
 
     @Test func aStoppedScanSaysSoAndNamesWhatItNeverRead() async throws {
-        let world = FakeWorld(sample: .standard)
-        let model = AppModel(services: .fake(timing: .paced(.milliseconds(5)), world: world), mode: .fake,
-                             defaults: TestDefaults.advanced("cleanup"))
+        // Hold the stream exactly between these two categories, even when a
+        // concurrent CI test keeps the main actor busy for longer than 5 ms.
+        let gate = CheckupStoreTests.Gate()
+        defer { gate.open() }
+        var services = Services.fake()
+        services.junk = PausingJunkScanner(base: services.junk, gates: ["devHomebrew": gate])
+        let model = AppModel(services: services, mode: .fake, defaults: TestDefaults.advanced("cleanup"))
         let store = model.cleanup
         store.startScan()
         // Stop inside 개발자 캐시: its first category is in, the rest of it and the groups after it are not.
         for _ in 0..<4000 where store.results["devHomebrew"] == nil { try await Task.sleep(for: .milliseconds(1)) }
         try #require(store.results["devHomebrew"] != nil && store.results["devJVM"] == nil)
         store.cancelScan()
+        gate.open()
         #expect(store.phase == .results && store.scanWasStopped)
         let dev = GlintJunkCatalog.Group.devCaches
         #expect(store.partlyScannedGroups == [dev])

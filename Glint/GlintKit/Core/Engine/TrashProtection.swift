@@ -7,9 +7,11 @@ struct TrashProtection: Sendable {
         init(_ fp: Fingerprint) { volume = fp.fsid; inode = fp.inode }
     }
     private let protected: Set<Key>
+    private let restored: Set<Key>
     let complete: Bool
 
     init(_ history: HistoryRead) {
+        restored = Set(history.records.compactMap { $0.restoredAt != nil ? Key($0.fingerprint) : nil })
         complete = history.complete && !history.damaged
         // Protect intents too. A crash between moving a file and recording its result
         // must not make the file a candidate for permanent removal.
@@ -17,6 +19,8 @@ struct TrashProtection: Sendable {
             r.outcome == .trashed || (r.phase == .intent && r.method == .moveToTrash) ? Key(r.fingerprint) : nil
         })
     }
+
+    func wasRestored(_ fp: Fingerprint) -> Bool { restored.contains(Key(fp)) }
 
     func permits(_ candidate: Candidate) -> Bool {
         complete && !protected.contains(Key(candidate.fingerprint))

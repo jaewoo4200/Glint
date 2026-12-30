@@ -1,6 +1,7 @@
 // Adapted from skjing123-sketch/Effi v0.1.1 · ModelTests.swift (used with permission).
 import XCTest
 import GlintCore
+import GlintAutomationCore
 @testable import GlintAutomation
 
 final class ModelTests: XCTestCase {
@@ -17,6 +18,64 @@ final class ModelTests: XCTestCase {
         let model = AutomationModel(defaults: defaults, loadExclusions: { .empty(loadedAt: Date()) })
         model.runningApps = { [] }
         try await work(model, base, defaults)
+    }
+
+    @MainActor
+    func testRecoveryAfterRenameAndCorruptJournal() async throws {
+        try await sandbox { model, base, defaults in
+            let journal = base.appending(path: ".journal")
+            model.installRecovery(at: journal)
+            let source = base.appending(path: "example.zip")
+            try Data("item".utf8).write(to: source)
+            try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-800)], ofItemAtPath: source.path)
+            let item = try XCTUnwrap(Organizer().preview(root: base).first)
+            let checkpointed = await model.checkpoint([], pending: PendingOrganization(item))
+            XCTAssertTrue(checkpointed)
+            XCTAssertNil(try PendingOrganization(item).recover())
+            let result = try XCTUnwrap(Organizer().move([item], root: base).first)
+            XCTAssertTrue(result.success)
+            let next = AutomationModel(defaults: defaults, loadExclusions: { .empty(loadedAt: Date()) })
+            next.runningApps = { [] }
+            next.preferences.autoSort = true
+            next.installRecovery(at: journal)
+            XCTAssertFalse(next.preferences.autoSort)
+            XCTAssertEqual(next.lastUndo?.moves.first?.destination, result.destination)
+            next.installRecovery(at: journal)
+            XCTAssertEqual(next.undoBatches.count, 1)
+            try Data("replacement".utf8).write(to: result.destination, options: .atomic)
+            XCTAssertThrowsError(try PendingOrganization(item).recover())
+            try Data("bad journal".utf8).write(to: journal)
+            next.installRecovery(at: journal)
+            XCTAssertTrue(next.journalBlocked)
+            XCTAssertEqual(try Data(contentsOf: result.destination), Data("replacement".utf8))
+        }
+    }
+
+    @MainActor
+    func testReadDoesNotBlockShellAndStopCancelsRemainingWork() async throws {
+        try await sandbox { model, _, _ in
+            var blocked = false
+            var completed = false
+            model.onBusy = { blocked = $0 }
+            model.run("read") {
+                try? await Task.sleep(for: .seconds(1))
+                guard model.beginMutation() else { return }
+                completed = true
+            }
+            try await Task.sleep(for: .milliseconds(40))
+            XCTAssertFalse(blocked)
+            model.stop()
+            for _ in 0..<100 where model.running { try await Task.sleep(for: .milliseconds(10)) }
+            XCTAssertFalse(model.running)
+            XCTAssertFalse(completed)
+            XCTAssertFalse(blocked)
+            model.conservingPower = { true }
+            model.preferences.autoSave = true
+            model.lastBackgroundCycle = model.now
+            model.cycle()
+            XCTAssertFalse(model.running)
+            XCTAssertGreaterThan(try XCTUnwrap(model.nextCheck).timeIntervalSinceNow, 280)
+        }
     }
 
     @MainActor

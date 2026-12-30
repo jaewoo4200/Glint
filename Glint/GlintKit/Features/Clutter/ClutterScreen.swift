@@ -71,10 +71,10 @@ extension ShellBarState {
             return nil
         case .scanning:
             return ShellBarState(lead: store.progress.map { L("파일 \($0.filesSeen.formatted())개", "\($0.filesSeen.formatted()) files") } ?? L("파일 살펴보는 중", "Checking files"),
-                                 tail: ClutterScanStage.summary(store.progress),
+                                 tail: store.paused ? L("일시 정지됨", "Paused") : ClutterScanStage.summary(store.progress),
                                  secondary: GlintBarAction(title: L("중지", "Stop"), symbol: "stop.fill", shortcut: .cancelAction) {
                                      store.cancelScan()
-                                 })
+                                 }, primary: store.scanPauseAction)
         case .results:
             let count = store.selectedCount
             let parts = ByteCountText.split(store.selectedBytes)

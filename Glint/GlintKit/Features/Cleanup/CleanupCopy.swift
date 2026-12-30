@@ -238,6 +238,7 @@ enum CleanupCopy {
         case .trashedByGlintRecently: return GlintBadgeSpec(text: L("최근에 버림", "Recently trashed"), symbol: "arrow.uturn.backward")
         case .expensiveToRebuild: return GlintBadgeSpec(text: L("다시 받기 오래 걸림", "Slow to download again"), symbol: "hourglass")
         case .userData: return GlintBadgeSpec(text: L("내 파일", "My files"), symbol: "person")
+        case .restoredRecently: return GlintBadgeSpec(text: L("최근에 복원함", "Recently restored"), symbol: "arrow.uturn.backward")
         case .needsReview: return GlintBadgeSpec(text: L("직접 확인", "Review manually"), symbol: "eye")
         case .optInRequired: return GlintBadgeSpec(text: L("자동 선택 안 함", "Not preselected"), symbol: nil)
         case .redirectedRoot: return GlintBadgeSpec(text: L("다른 위치로 연결됨", "Points elsewhere"), symbol: "arrow.triangle.branch")

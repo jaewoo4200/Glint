@@ -19,6 +19,7 @@ private final class Fixture: DocumentConnection, @unchecked Sendable {
     var launch = Date()
     var allowed: AutomationPermission = .allowed
     var prompts = [Bool]()
+    var simulatedEdit: Data?
     var saveRequests = 0
     var closeRequests = 0
     var listRequests = 0
@@ -111,7 +112,10 @@ private final class Fixture: DocumentConnection, @unchecked Sendable {
             XCTAssertEqual(name, file.lastPathComponent)
             saveRequests += 1
             XCTAssertNil(event.paramDescriptor(forKeyword: AEKeyword(keyAEFile)))
-            if !ignoreRequest { unsaved = false }
+            if !ignoreRequest {
+                if let simulatedEdit { try simulatedEdit.write(to: file, options: .atomic) }
+                unsaved = false
+            }
         case AEEventID(kAEClose):
             XCTAssertEqual(name, file.lastPathComponent)
             closeRequests += 1
@@ -217,6 +221,24 @@ final class DocumentTests: XCTestCase {
         fixture.unsaved = true
         XCTAssertTrue(try XCTUnwrap(guardState.check(scan()).first).canSave)
         XCTAssertEqual(fixture.saveRequests, 0)
+    }
+
+    func testRevocationAndReconnectionWithDisposableDocument() throws {
+        let previous = try document()
+        fixture.simulatedEdit = Data("updated".utf8)
+        fixture.allowed = .denied
+        XCTAssertThrowsError(try adapter.save(previous))
+        XCTAssertEqual(fixture.saveRequests, 0)
+        XCTAssertEqual(try Data(contentsOf: fixture.file), Data("original".utf8))
+        fixture.allowed = .allowed
+        XCTAssertEqual(adapter.permission(for: fixture.pid, ask: true), .allowed)
+        try adapter.save(document())
+        XCTAssertEqual(try Data(contentsOf: fixture.file), Data("updated".utf8))
+        XCTAssertEqual(fixture.saveRequests, 1)
+        let clean = try document()
+        fixture.allowed = .denied
+        XCTAssertThrowsError(try adapter.close(clean))
+        XCTAssertEqual(fixture.closeRequests, 0)
     }
 
     func testUnauthorizedOrUnrecognizedTargetsNeverScanned() throws {

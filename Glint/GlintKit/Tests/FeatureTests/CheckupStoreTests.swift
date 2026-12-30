@@ -1015,7 +1015,7 @@ private nonisolated struct GatedJunkScanner: JunkScanning {
 
 /// Passes 정리's scan through, holding it after each category reports until that category's gate opens: the moment
 /// between one category and the next (or the scan's end), before the next reports anything.
-private nonisolated struct PausingJunkScanner: JunkScanning {
+nonisolated struct PausingJunkScanner: JunkScanning {
     let base: any JunkScanning
     let gates: [String: CheckupStoreTests.Gate]
 

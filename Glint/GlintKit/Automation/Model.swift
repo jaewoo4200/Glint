@@ -4,6 +4,7 @@ import CoreServices
 import GlintAutomationCore
 import SwiftUI
 import struct GlintCore.IgnoreMatcher
+import protocol GlintCore.DeletionLogging
 
 struct Preferences: Codable, Equatable {
     var autoSave = false
@@ -90,7 +91,7 @@ struct Event: Identifiable, Codable {
     var warning = false
 }
 
-struct UndoBatch: Codable {
+struct UndoBatch: Codable, Sendable {
     let root: URL
     let date: Date
     let moves: [MoveResult]
@@ -99,6 +100,17 @@ struct UndoBatch: Codable {
 enum Screen: String, CaseIterable, Identifiable {
     case home = "개요", apps = "앱과 문서", sort = "파일 분류", space = "저장 공간", history = "활동 기록", settings = "설정"
     var id: String { rawValue }
+    var title: String {
+        let english = switch self {
+        case .home: "Overview"
+        case .apps: "Apps & Documents"
+        case .sort: "Organize Files"
+        case .space: "Storage"
+        case .history: "Activity"
+        case .settings: "Settings"
+        }
+        return automationText(rawValue, english)
+    }
     var icon: String {
         switch self {
         case .home: "square.grid.2x2.fill"
@@ -124,9 +136,10 @@ extension UserDefaults {
         return value
     }
 
-    func write<T: Encodable>(_ value: T, to key: String) {
-        guard let data = try? JSONEncoder().encode(value) else { return }
+    func write<T: Encodable>(_ value: T, to key: String) -> Bool {
+        guard let data = try? JSONEncoder().encode(value) else { return false }
         set(data, forKey: key)
+        return self.data(forKey: key) == data
     }
 }
 
@@ -135,10 +148,10 @@ func bytes(_ count: Int64) -> String {
 }
 
 func duration(_ minutes: Int) -> String {
-    if minutes == 0 { return "1분 미만" }
-    if minutes.isMultiple(of: 1440) { return "\(minutes / 1440)일" }
-    if minutes < 60 { return "\(minutes)분" }
-    return "\(minutes / 60)시간" + (minutes % 60 == 0 ? "" : " \(minutes % 60)분")
+    if minutes == 0 { return automationText("1분 미만", "Under 1 min") }
+    if minutes.isMultiple(of: 1440) { return automationText("\(minutes / 1440)일", "\(minutes / 1440) d") }
+    if minutes < 60 { return automationText("\(minutes)분", "\(minutes) min") }
+    return automationText("\(minutes / 60)시간", "\(minutes / 60) hr") + (minutes % 60 == 0 ? "" : automationText(" \(minutes % 60)분", " \(minutes % 60) min"))
 }
 
 func displayPath(_ url: URL) -> String {
@@ -154,8 +167,17 @@ public final class AutomationModel: ObservableObject {
     private let loadExclusions: @Sendable () async throws -> IgnoreMatcher
     var exclusions = IgnoreMatcher.empty(loadedAt: Date())
     public var canStart: () -> Bool = { true }
+    public var deletionLog: (any DeletionLogging)?
+    public var onTrashChanged: () -> Void = {}
     public var onBusy: (Bool) -> Void = { _ in }
-    var panelVisible = false
+    var panels = Set<UUID>()
+    var panelVisible: Bool { !panels.isEmpty }
+    @Published var nextCheck: Date?
+    var lastBackgroundCycle: TimeInterval?
+    var conservingPower: () -> Bool = {
+        let process = ProcessInfo.processInfo
+        return process.isLowPowerModeEnabled || process.thermalState == .serious || process.thermalState == .critical
+    }
 
     public init(defaults: UserDefaults, loadExclusions: @escaping @Sendable () async throws -> IgnoreMatcher) {
         self.loadExclusions = loadExclusions
@@ -171,28 +193,36 @@ public final class AutomationModel: ObservableObject {
             exclusions = try await loadExclusions()
             return true
         } catch {
-            issue("자동화 보류", "Glint 설정에서 무시 목록을 확인해 주세요.", automatic: automatic)
+            issue(automationText("자동화 보류", "Automation deferred"), automationText("Glint 설정에서 무시 목록을 확인해 주세요.", "Check the ignore list in Glint Settings."), automatic: automatic)
             return false
         }
     }
 
+    func persist<T: Encodable>(_ value: T, to key: String) {
+        guard !defaults.write(value, to: key) else { return }
+        notice = UserMessage(title: automationText("자동화 설정 저장 실패", "Could not save automation data"),
+                             text: automationText("디스크 여유 공간을 확인하고 재실행 후 설정과 기록을 확인하세요.", "Check disk space and review settings and history after reopening Glint."))
+        stop()
+    }
+
     @Published var preferences: Preferences {
         didSet {
-            defaults.write(preferences, to: "automation.preferences.v1")
+            persist(preferences, to: "automation.preferences.v1")
             if oldValue.autoSort != preferences.autoSort || oldValue.paused != preferences.paused {
                 stablePreview = [:]
             }
             if oldValue.paused != preferences.paused {
+                nextCheck = preferences.paused ? nil : timer?.fireDate
                 tracker.resetIdle(now: now)
-                record(preferences.paused ? "자동 작업 일시 정지" : "자동 작업 재개", "유휴 시간을 다시 측정합니다.")
+                record(preferences.paused ? automationText("자동 작업 일시 정지", "Pause automation") : automationText("자동 작업 재개", "Resume automation"), automationText("유휴 시간을 다시 측정합니다.", "Idle time measurement restarted."))
             }
         }
     }
     @Published var events: [Event] {
-        didSet { defaults.write(events, to: "automation.events.v1") }
+        didSet { persist(events, to: "automation.events.v1") }
     }
     @Published var undoBatches: [UndoBatch] {
-        didSet { defaults.write(undoBatches, to: "automation.undo.v1") }
+        didSet { persist(undoBatches, to: "automation.undo.v1") }
     }
     @Published var apps: [AppRecord] = []
     @Published var docs: [DocumentSnapshot] = []
@@ -207,9 +237,29 @@ public final class AutomationModel: ObservableObject {
     @Published var installersChecked: Date?
     @Published var cacheChecked: Date?
     @Published var appsChecked: Date?
-    @Published var busy: String? {
-        didSet { onBusy(busy != nil) }
+    @Published var busy: String?
+    @Published private(set) var stopping = false
+    private var operation: Task<Void, Never>?
+    public var paused: Bool { preferences.paused }
+    public var running: Bool { busy != nil }
+    public func togglePause() {
+        preferences.paused.toggle()
+        if preferences.paused, busy != nil { stop() }
     }
+
+    public func stop() {
+        guard operation != nil else { return }
+        stopping = true
+        operation?.cancel()
+    }
+
+    func beginMutation() -> Bool {
+        guard !suspended else { return false }
+        onBusy(true)
+        return true
+    }
+    var journalURL: URL?
+    var journalBlocked = false
     @Published var notice: UserMessage?
     @Published var feedback: Event?
     @Published var tracker = ActivityTracker()
@@ -223,7 +273,7 @@ public final class AutomationModel: ObservableObject {
     var lastAttempt = [String: TimeInterval]()
     var sleeping = false
     var inactiveSession = false
-    var suspended: Bool { sleeping || inactiveSession || !canStart() }
+    var suspended: Bool { Task.isCancelled || stopping || sleeping || inactiveSession || !canStart() }
     private var timer: Timer?
     private var observers = [NSObjectProtocol]()
     private var started = false
@@ -261,13 +311,28 @@ public final class AutomationModel: ObservableObject {
     func run(_ title: String, _ work: @escaping @MainActor () async -> Void) {
         guard busy == nil else { return }
         guard canStart() else {
-            issue("자동화 보류", "다른 정리 작업이 끝나면 다시 시도해 주세요.")
+            issue(automationText("자동화 보류", "Automation deferred"), automationText("다른 정리 작업이 끝나면 다시 시도해 주세요.", "Wait for other cleanup tasks to finish."))
             return
         }
         busy = title
-        Task {
-            defer { busy = nil }
+        operation = Task {
+            defer {
+                if stopping { record(automationText("작업 중지", "Stopped"), automationText("진행 중인 작업의 결과를 기록하고 나머지 작업을 중단했습니다.", "Recorded results for completed actions and stopped the rest.")) }
+                stopping = false
+                busy = nil
+                operation = nil
+                onBusy(false)
+            }
+            guard !Task.isCancelled else { return }
             await work()
+        }
+    }
+
+    isolated deinit {
+        timer?.invalidate()
+        if !observers.isEmpty {
+            let center = NSWorkspace.shared.notificationCenter
+            for observer in observers { center.removeObserver(observer) }
         }
     }
 
@@ -300,6 +365,7 @@ public final class AutomationModel: ObservableObject {
             MainActor.assumeIsolated { self?.cycle() }
         }
         timer?.tolerance = 5
+        nextCheck = timer?.fireDate
         cycle()
     }
 
@@ -313,8 +379,15 @@ public final class AutomationModel: ObservableObject {
         guard !suspended, !preferences.paused, busy == nil else { return }
         let monitor = panelVisible || preferences.autoSave || preferences.autoClose || preferences.autoSort
         let storage = (preferences.downloads != nil || panelVisible) && now - (lastStorageCheck ?? -3000) >= 1800
-        guard monitor || storage else { return }
-        run("상태 확인 중") {
+        guard monitor || storage else { nextCheck = nil; return }
+        let slow = !panelVisible && conservingPower()
+        if slow, let last = lastBackgroundCycle, now - last < 295 {
+            nextCheck = Date().addingTimeInterval(300 - (now - last))
+            return
+        }
+        nextCheck = Date().addingTimeInterval(slow ? 300 : 60)
+        lastBackgroundCycle = now
+        run(automationText("상태 확인 중", "Checking status")) {
             guard await self.refreshExclusions(automatic: true) else { return }
             if monitor { await self.readApps() }
             guard !self.preferences.paused, !self.suspended else { return }
@@ -331,7 +404,7 @@ public final class AutomationModel: ObservableObject {
     }
 
     func refresh() {
-        run("새로고침 중") {
+        run(automationText("새로고침 중", "Refreshing")) {
             guard await self.refreshExclusions(automatic: false) else { return }
             await self.readApps()
             switch self.screen {

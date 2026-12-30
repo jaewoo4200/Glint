@@ -198,6 +198,7 @@ struct HistoryCleanupsList: View {
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: GlintTheme.Space.l) {
+                    if store.search.isEmpty { HistorySpaceReport(store: store) }
                     ForEach(Array(shown.enumerated()), id: \.element.id) { index, run in
                         HistoryRunCard(run: run, store: store, isExpanded: store.search.isEmpty ? expansion(run.id) : .constant(true), limit: limit(run.id))
                             .disabled(store.restoringBatch)
@@ -377,6 +378,9 @@ struct HistoryItemRow: View {
                     .foregroundStyle(p.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.head)
+                if item.outcome == .failed || item.outcome == .partial || item.outcome == .skipped {
+                    Text(RecordText.actionAdvice(item.record.error)).font(.caption).foregroundStyle(.secondary)
+                }
                 if let failure {
                     Label {
                         Text(failure)

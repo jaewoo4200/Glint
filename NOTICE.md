@@ -4,6 +4,10 @@ Copyright (c) 2026 Jaewoo Lee
 
 Copyright (c) 2026 skjing123-sketch (Effi portions)
 
+이 안내는 [Glint 공개 저장소](https://github.com/jaewoo4200/Glint)에 공개한 코드와 문서에 적용됩니다.
+
+This notice covers the code and documentation published in the [public Glint repository](https://github.com/jaewoo4200/Glint).
+
 Glint의 소스 코드와 문서는 [MIT 라이선스](LICENSE)로 배포합니다. 수정, 재배포, 상업적 이용이 가능합니다. 사본이나 상당 부분을 배포할 때는 두 저작권 고지와 허가 문구를 함께 포함하세요.
 
 Glint’s source code and documentation are available under the [MIT License](LICENSE). You may modify, redistribute and use the software commercially. Include both copyright notices and the permission notice in all copies or substantial portions.

@@ -101,11 +101,17 @@ import Testing
         func concern(_ battery: SystemVitals.Battery?) -> Bool {
             MenuBarRules.concerns(Self.facts(vitals: Self.with { $0.battery = battery })).contains(.lowBattery)
         }
-        #expect(concern(.init(percent: 19, state: .discharging)))
-        #expect(!concern(.init(percent: 20, state: .discharging)))
-        #expect(!concern(.init(percent: 5, state: .charging)))
-        #expect(!concern(.init(percent: 5, state: .acPower)))
-        #expect(!concern(nil))
+        let cases: [(SystemVitals.Battery?, Bool)] = [
+            (.init(percent: 19, state: .discharging), true),
+            (.init(percent: 20, state: .discharging), false),
+            (.init(percent: 5, state: .charging), false),
+            (.init(percent: 5, state: .acPower), false),
+            (nil, false),
+        ]
+        for (battery, expected) in cases {
+            let actual = concern(battery)
+            #expect(actual == expected)
+        }
     }
 
     @Test("no network is a concern; any connection is not")

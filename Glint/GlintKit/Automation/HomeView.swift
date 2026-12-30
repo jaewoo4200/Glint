@@ -13,7 +13,7 @@ struct HomeView: View {
         HStack(alignment: .top, spacing: 16) {
             Panel {
                 HStack {
-                    Head(title: "앱 사용 현황")
+                    Head(title: automationText("앱 사용 현황", "App activity"))
                     Spacer()
                     show(.apps)
                 }
@@ -32,47 +32,47 @@ struct HomeView: View {
                         }
                         VStack(spacing: 1) {
                             Text("\(total)").font(.system(size: 33, weight: .semibold, design: .rounded))
-                            Text("관찰 중").font(.caption).foregroundStyle(.secondary)
+                            Text(automationText("관찰 중", "Monitoring")).font(.caption).foregroundStyle(.secondary)
                         }
                     }.frame(width: 112, height: 112).padding(.leading, 8)
                     VStack(spacing: 13) {
-                        count("기준 미만", value: total - idle, color: .ocean)
-                        count("유휴 앱", value: idle, color: .orange)
+                        count(automationText("기준 미만", "Below threshold"), value: total - idle, color: .ocean)
+                        count(automationText("유휴 앱", "Idle apps"), value: idle, color: .orange)
                         Divider()
-                        count("연결 문서", value: model.docs.count, color: .aquaGreen)
+                        count(automationText("연결 문서", "Connected documents"), value: model.docs.count, color: .aquaGreen)
                     }
                 }.frame(height: 142)
-                Note(text: "유휴 기준은 마지막 사용 후 \(duration(prefs.idleMinutes))입니다.")
+                Note(text: automationText("유휴 기준은 마지막 사용 후 \(duration(prefs.idleMinutes))입니다.", "Idle after \(duration(prefs.idleMinutes)) of inactivity."))
             }
             Panel {
                 HStack {
-                    Head(title: "자동화")
+                    Head(title: automationText("자동화", "Automation"))
                     Spacer()
                     show(.settings)
                 }
                 VStack(spacing: 12) {
-                    rule("자동 저장", icon: "square.and.arrow.down", enabled: prefs.autoSave, target: .settings)
-                    rule("유휴 항목 종료", icon: "moon", enabled: prefs.autoClose, target: .settings)
-                    rule("파일 분류", icon: "folder", enabled: prefs.autoSort, target: .sort)
+                    rule(automationText("자동 저장", "Auto-save"), icon: "square.and.arrow.down", enabled: prefs.autoSave, target: .settings)
+                    rule(automationText("유휴 항목 종료", "Close idle items"), icon: "moon", enabled: prefs.autoClose, target: .settings)
+                    rule(automationText("파일 분류", "Organize files"), icon: "folder", enabled: prefs.autoSort, target: .sort)
                 }.frame(height: 142)
-                Note(text: prefs.connected.isEmpty ? "앱과 문서에서 사용할 앱을 연결하세요." : "문서 앱 \(prefs.connected.count)개를 연결했습니다.")
+                Note(text: prefs.connected.isEmpty ? automationText("앱과 문서에서 사용할 앱을 연결하세요.", "Connect apps in Apps & Documents.") : automationText("문서 앱 \(prefs.connected.count)개를 연결했습니다.", "\(prefs.connected.count) document apps connected."))
             }
         }
         HStack(spacing: 16) {
             shortcut(.sort, icon: "folder.fill", color: .ocean,
-                     title: "파일 분류", hint: prefs.root == nil ? "분류할 폴더 선택" : "이동 가능 \(model.files.count)개")
+                     title: automationText("파일 분류", "Organize files"), hint: prefs.root == nil ? automationText("분류할 폴더 선택", "Choose folder to organize") : automationText("이동 가능 \(model.files.count)개", "\(model.files.count) ready to move"))
             shortcut(.space, icon: "internaldrive.fill", color: .aquaGreen,
-                     title: "저장 공간", hint: model.cacheChecked == nil ? "설치 파일과 캐시 확인" : "정리 가능 캐시 \(bytes(model.cacheBytes))")
+                     title: automationText("저장 공간", "Storage"), hint: model.cacheChecked == nil ? automationText("설치 파일과 캐시 확인", "Check installers and caches") : automationText("정리 가능 캐시 \(bytes(model.cacheBytes))", "Eligible cache · \(bytes(model.cacheBytes))"))
         }
         Panel {
             HStack {
-                Head(title: "최근 활동")
+                Head(title: automationText("최근 활동", "Recent activity"))
                 Spacer()
                 show(.history)
             }
             if model.events.isEmpty {
-                Empty(icon: "clock.badge.checkmark", title: "아직 실행한 작업이 없습니다",
-                      hint: "저장, 종료 요청, 파일 이동과 보류된 작업이 여기에 표시됩니다.")
+                Empty(icon: "clock.badge.checkmark", title: automationText("아직 실행한 작업이 없습니다", "No actions yet"),
+                      hint: automationText("저장, 종료 요청, 파일 이동과 보류된 작업이 여기에 표시됩니다.", "Saves, quit requests, moves and deferred actions appear here."))
             } else {
                 ForEach(model.events.prefix(3)) { event in EventRow(event: event) }
             }
@@ -94,7 +94,7 @@ struct HomeView: View {
                 Image(systemName: icon).frame(width: 22).foregroundStyle(.secondary)
                 Text(name)
                 Spacer()
-                Badge(title: enabled ? (prefs.paused ? "정지" : "켬") : "끔",
+                Badge(title: enabled ? (prefs.paused ? automationText("정지", "Paused") : automationText("켬", "On")) : automationText("끔", "Off"),
                       color: enabled ? (prefs.paused ? .orange : .aquaGreen) : .secondary)
             }.frame(height: 31).contentShape(Rectangle())
         }.buttonStyle(.plain)
@@ -103,7 +103,7 @@ struct HomeView: View {
     private func show(_ target: Screen) -> some View {
         Button { model.screen = target } label: {
             HStack(spacing: 4) {
-                Text(target == .settings ? "설정" : "전체 보기")
+                Text(target == .settings ? automationText("설정", "Settings") : automationText("전체 보기", "Show All"))
                 Image(systemName: "chevron.right").font(.caption2.bold())
             }.font(.callout).foregroundStyle(Color.ocean)
         }.buttonStyle(.plain)
@@ -149,17 +149,17 @@ struct HistoryView: View {
     @State private var confirm = false
     var body: some View {
         HStack {
-            Note(text: "최근 120건만 이 Mac에 보관합니다. 기록을 지워도 파일 이동 취소 정보는 유지됩니다.")
+            Note(text: automationText("최근 120건만 이 Mac에 보관합니다. 기록을 지워도 파일 이동 취소 정보는 유지됩니다.", "Only the last 120 events are stored on this Mac. Clearing them preserves undo information."))
             Spacer()
-            Button("기록 지우기") { confirm = true }.disabled(model.events.isEmpty)
+            Button(automationText("기록 지우기", "Clear Activity")) { confirm = true }.disabled(model.events.isEmpty)
         }
-        .alert("활동 기록을 지울까요?", isPresented: $confirm) {
-            Button("취소", role: .cancel) {}
-            Button("지우기", role: .destructive) { model.events = [] }
+        .alert(automationText("활동 기록을 지울까요?", "Clear activity history?"), isPresented: $confirm) {
+            Button(automationText("취소", "Cancel"), role: .cancel) {}
+            Button(automationText("지우기", "Clear"), role: .destructive) { model.events = [] }
         }
         Panel {
             if model.events.isEmpty {
-                Empty(icon: "clock", title: "활동 기록이 없습니다", hint: "자동 작업과 수동 작업 결과가 여기에 표시됩니다.")
+                Empty(icon: "clock", title: automationText("활동 기록이 없습니다", "No activity"), hint: automationText("자동 작업과 수동 작업 결과가 여기에 표시됩니다.", "Results of manual and automatic actions appear here."))
             } else {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     ForEach(model.events) { event in

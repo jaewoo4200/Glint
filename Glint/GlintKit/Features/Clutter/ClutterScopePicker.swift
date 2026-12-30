@@ -15,6 +15,10 @@ struct ClutterScopePicker: View {
             .pickerStyle(.segmented)
             .frame(width: 195)
             .disabled(store.phase == .scanning)
+            Toggle(L("개발 빌드 폴더 제외", "Skip build folders"), isOn: $store.skipBuildFolders)
+                .toggleStyle(.checkbox).font(.caption)
+                .help("node_modules, .build, DerivedData, .gradle, .next, Pods, .venv")
+                .disabled(store.phase == .scanning)
             Text(store.focusCommonFolders
                 ? L("잡동사니 · 홈 직속 파일과 주요 폴더 6곳", "Clutter · Top-level files and 6 folders")
                 : L("잡동사니 · 홈 폴더 전체", "Clutter · Entire home folder"))

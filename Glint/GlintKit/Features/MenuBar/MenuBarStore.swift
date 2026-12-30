@@ -16,6 +16,7 @@ public final class MenuBarStore {
     /// Readings taken since the window last appeared. The first reading of an opening is a delta against one taken
     /// before the window was hidden, so its CPU load is not shown.
     public private(set) var freshSamples = 0
+    private(set) var history: [SystemVitals] = []
     /// The sampling loop is running (the window is on screen).
     public private(set) var isSampling = false
     /// The newest reading of the paired Bluetooth devices; nil until the window has read them once.
@@ -78,6 +79,7 @@ public final class MenuBarStore {
         generation += 1
         let mine = generation
         freshSamples = 0
+        history.removeAll(keepingCapacity: true)
         isSampling = true
         Log.app.debug("menu bar: vitals sampling on")
         defer {
@@ -99,7 +101,7 @@ public final class MenuBarStore {
                 sinceDevices = .zero
                 await takeDevices(mine)
             }
-            pause = Self.interval
+            pause = ProcessInfo.processInfo.isLowPowerModeEnabled ? Self.interval * 2 : Self.interval
         }
     }
 
@@ -112,6 +114,10 @@ public final class MenuBarStore {
     private func take(_ mine: Int) async {
         let reading = await provider.sample()
         guard !Task.isCancelled, generation == mine else { return }
+        var current = reading
+        if freshSamples == 0 { current.rates = nil; current.cpu.load = nil }
+        history.append(current)
+        if history.count > 30 { history.removeFirst() }
         vitals = reading
         freshSamples += 1
     }

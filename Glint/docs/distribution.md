@@ -1,14 +1,14 @@
-# Glint for macOS · RC 3 distribution
+# Glint for macOS · RC 4 distribution
 
-The public tag `v0.1.0-rc.3` corresponds to version 0.1.0, build 12. Glint targets Apple silicon and macOS 26 or later. See the [installation guide](../../README.en.md), [build instructions](../../BUILDING.md), [automation notes](automation.md) and [credits](../../NOTICE.md).
+The public tag `v0.1.0-rc.4` corresponds to version 0.1.0, build 13. Glint targets Apple silicon and macOS 26 or later. See the [installation guide](../../README.en.md), [build instructions](../../BUILDING.md), [automation notes](automation.md) and [credits](../../NOTICE.md).
 
 ## Building the release candidate
 
-Run `bash Glint/Tools/release.sh rc` in a clean Git clone. The defaults are `GLINT_VERSION=0.1.0`, `GLINT_BUILD=12` and `GLINT_RC=3`. The script stages an isolated XcodeGen project, builds for arm64 and signs the resulting app ad hoc. It excludes the privileged helper, its launch daemon and the fake data dependency. The app requests Apple Events access for optional document automation. macOS may prompt for permission when you connect an editor.
+Run `bash Glint/Tools/release.sh rc` in a clean Git clone. The defaults are `GLINT_VERSION=0.1.0`, `GLINT_BUILD=13` and `GLINT_RC=4`. The script stages an isolated XcodeGen project, builds for arm64 and signs the resulting app ad hoc. It excludes the privileged helper, its launch daemon and the fake data dependency. The app requests Apple Events access for optional document automation. macOS may prompt for permission when you connect an editor.
 
-The script checks the build result, verifies signed contents after extracting the ZIP, and compares the snapshot of build inputs before and after compilation. It does not install Glint, change system permissions or publish to GitHub. Build results, signing overrides and logs should stay local.
+The app includes the MIT license and attribution for Effi in its signed resources. The script checks the build result, verifies signed contents after extracting the ZIP, and compares the snapshot of build inputs before and after compilation. It does not install Glint, change system permissions or publish to GitHub. Build results, signing overrides and logs should stay local.
 
-To check the published ZIP, download `Glint-0.1.0-rc.3-arm64.zip` and `SHA256SUMS.txt` into the same directory and run the following command there.
+To check the published ZIP, download `Glint-0.1.0-rc.4-arm64.zip` and `SHA256SUMS.txt` into the same directory and run the following command there.
 
 ```sh
 shasum -a 256 -c SHA256SUMS.txt
@@ -20,7 +20,7 @@ A matching checksum verifies the downloaded bytes against the published digest. 
 
 - Run the [isolated Swift tests](../../BUILDING.md) and the [macOS fixture verifier](../Tools/LiveVerification/README.md) with `--beta-fixtures` in a test environment. Check that the verifier reports fixture cleanup.
 - Compare the extracted app's version, build number, release tag and architecture with the intended tag. Verify the CodeResources signature and confirm the helper is absent.
-- Use disposable copies to check upgrades and restoring previous versions. Beta 4 and earlier may miss RC tags. Install RC 3 manually. RC 3 can check the public GitHub release list, with a separate option to include prereleases.
+- Use disposable copies to check upgrades and restoring previous versions. Beta 4 and earlier may miss RC tags. Install RC 4 manually. RC 4 can check the public GitHub release list, with a separate option to include prereleases.
 - A separately downloaded and quarantined copy on a test Mac is needed to check first launch under Gatekeeper, and to grant and revoke Full Disk Access. Never request these permissions just to verify a checksum.
 - Publish the verified ZIP and checksum file as a prerelease. Review the source for credentials and local settings before pushing. After publishing, verify both assets and the tag’s source archive without signing in.
 

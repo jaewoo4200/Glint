@@ -40,6 +40,7 @@ final class StorageTests: XCTestCase {
                               runningBundles: { running }, busy: { _ in busy }, sendToTrash: { url in
             if refuseTrash { throw CocoaError(.fileWriteNoPermission) }
             try FileManager.default.moveItem(at: url, to: trash.appendingPathComponent(url.lastPathComponent))
+            return trash.appendingPathComponent(url.lastPathComponent)
         })
     }
 

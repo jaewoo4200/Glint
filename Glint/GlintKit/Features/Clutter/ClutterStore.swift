@@ -101,6 +101,14 @@ public final class ClutterStore {
     /// Downloads tab: only the browsers' unfinished downloads (the "미완료" chip). Combines with the age chip.
     public var incompleteOnly = false
     public var focusCommonFolders = false
+    public var skipBuildFolders = false
+    public private(set) var paused = false
+    public private(set) var session = ClutterSession()
+    public func togglePause() {
+        guard phase == .scanning else { return }
+        paused.toggle()
+        session.setPaused(paused)
+    }
     public private(set) var lastScanFocused = false
     public var largeThresholdMB: Int
     public var oldMonths: Int
@@ -379,6 +387,10 @@ public final class ClutterStore {
     // MARK: Scan
 
     public func startScan() {
+        session.setPaused(false)
+        paused = false
+        let control = ClutterSession()
+        session = control
         lastScanFocused = focusCommonFolders
         task?.cancel()
         phase = .scanning
@@ -406,7 +418,10 @@ public final class ClutterStore {
                                          oldMinimumBytes: ByteCount(Self.oldMinimumMB) * Self.megabyte,
                                          duplicateMinimumBytes: ByteCount(Self.duplicateMinimumMB) * Self.megabyte,
                                          ignore: ignore)
+            guard !Task.isCancelled else { return }
             request.focusCommonFolders = lastScanFocused
+            request.skipBuildFolders = skipBuildFolders
+            request.session = control
             for await event in services.clutter.scan(request) {
                 if Task.isCancelled { break }
                 switch event {
@@ -423,6 +438,8 @@ public final class ClutterStore {
                         + [summary])
                 }
             }
+            guard session === control else { return }
+            paused = false
             if phase == .scanning { phase = result == nil ? .idle : .results }
         }
     }
@@ -440,8 +457,9 @@ public final class ClutterStore {
     /// Waits for the running scan or disposal task (점검 drives the module stores this way).
     public func awaitTask() async { await task?.value }
 
-    public func cancelScan() { task?.cancel(); task = nil; phase = result == nil ? .idle : .results; progress = nil }
+    public func cancelScan() { task?.cancel(); session.setPaused(false); paused = false; task = nil; phase = result == nil ? .idle : .results; progress = nil }
     public func startOver() {
+        session.setPaused(false); paused = false
         task?.cancel(); task = nil; result = nil; selected = []; report = nil; itemResults = []; searchText = ""
         downloadAge = nil
         incompleteOnly = false

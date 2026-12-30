@@ -96,7 +96,7 @@ public struct JunkScanner: JunkScanning {
     private func run(_ request: JunkScanRequest, continuation: AsyncStream<JunkScanEvent>.Continuation) async {
         let startedAt = now()
         var results: [JunkCategoryResult] = []
-        let recentlyTrashed = request.includeTrashInRecommended ? await recentlyTrashedKeys() : nil
+        let recentlyTrashed = await recentlyTrashedKeys()
         let helper = HelperListingSession(privileged: privileged)
         for def in catalog where request.categories.contains(def.id) {
             if Task.isCancelled { break }
@@ -390,6 +390,7 @@ public struct JunkScanner: JunkScanning {
 
     private func smartSelection(_ def: JunkCategoryDefinition, candidate: Candidate, name: String,
                                 request: JunkScanRequest, recentlyTrashed: TrashProtection?) async -> (Bool, UncheckedReason?) {
+        if recentlyTrashed?.wasRestored(candidate.fingerprint) == true { return (false, .restoredRecently) }
         if candidate.root.redirectedTo != nil { return (false, .redirectedRoot) }
         if def.unchecked.matches(name) { return (false, name.lowercased().hasPrefix("com.apple.") ? .appleItem : .needsReview) }
         if def.risk == .high { return (false, .highRisk) }

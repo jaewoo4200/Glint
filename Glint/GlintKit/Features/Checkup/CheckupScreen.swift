@@ -93,7 +93,8 @@ extension ShellBarState {
             return ShellBarState(lead: "", live: { now in
                 (store.waitingFor.map { CheckupCopy.waiting(for: $0) } ?? (store.scanningArea == .clutter ? L("잡동사니 검사 중", "Checking clutter") : CheckupCopy.remaining(store.secondsRemaining(now: now))),
                  L("\(stages)단계 중 \(store.finishedStageCount)단계 끝남", "\(store.finishedStageCount) of \(stages) steps complete"))
-            }, secondary: GlintBarAction(title: L("중지", "Stop"), symbol: "stop.fill", shortcut: .cancelAction) { store.stop() })
+            }, secondary: GlintBarAction(title: L("중지", "Stop"), symbol: "stop.fill", shortcut: .cancelAction) { store.stop() },
+               primary: store.scanningArea == .clutter && model.clutter.phase == .scanning ? model.clutter.scanPauseAction : nil)
         case .results:
             let runnable = store.runnableCount > 0
             let tail = store.runningModule.map { CheckupCopy.waitsFor($0, then: L("실행할", "run")) }

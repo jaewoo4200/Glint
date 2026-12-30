@@ -217,9 +217,14 @@ struct ClutterReviewView: View {
         HStack(alignment: .bottom, spacing: GlintTheme.Space.xl) {
             VStack(alignment: .leading, spacing: GlintTheme.Space.xs) {
                 GlintEyebrow(ko: store.lastScanFocused ? L("잡동사니 · 빠른 검사", "Clutter · Quick scan") : L("잡동사니", "Clutter"), en: "review")
-                Text(L("살펴볼 파일", "Files to review"))
-                    .font(GlintTheme.Typography.titleLarge)
-                    .foregroundStyle(p.textPrimary)
+                HStack {
+                    Text(L("살펴볼 파일", "Files to review"))
+                        .font(GlintTheme.Typography.titleLarge)
+                        .foregroundStyle(p.textPrimary)
+                    if !store.session.slowFolders.isEmpty || store.session.reused > 0 {
+                        ClutterTimings(session: store.session)
+                    }
+                }
                 HStack(spacing: 6) {
                     Image(systemName: "hand.raised.fill").font(GlintTheme.Typography.caption.weight(.semibold))
                         .foregroundStyle(p.warningText)

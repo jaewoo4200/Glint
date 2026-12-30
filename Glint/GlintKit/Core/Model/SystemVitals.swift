@@ -5,6 +5,11 @@
 import Foundation
 
 public struct SystemVitals: Sendable, Equatable {
+    public struct Rates: Sendable, Equatable {
+        public let received, sent: Int64
+    }
+    public var rates: Rates?
+    public var diskFraction: Double?
     /// The kernel's memory pressure level (kern.memorystatus_vm_pressure_level): 1 normal, 2 warning, 4 critical.
     public enum MemoryPressure: Sendable, Equatable {
         case normal, warning, critical
@@ -59,6 +64,7 @@ public struct SystemVitals: Sendable, Equatable {
         /// 0...100, the same number the battery menu shows.
         public var percent: Int
         public var state: BatteryState
+        public var health: String?
 
         public init(percent: Int, state: BatteryState) {
             self.percent = min(max(percent, 0), 100)
