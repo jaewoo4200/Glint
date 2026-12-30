@@ -542,45 +542,39 @@ import Testing
 
     @Test func theSheetListsTheSelectionAsItIsWhenThePlanLands() async throws {
         let store = await scanned()
-        // A dry run that takes a while (the fakes answer at once): it reads the selection, then waits.
-        var slow = true
-        let waitingDryRun: (CleanupStore) async -> DisposalPlan? = { s in
-            let plan = await s.plan()
-            if slow {
-                slow = false
-                try? await Task.sleep(for: .milliseconds(150))
+        // Apply the change after the first plan has captured the old selection and
+        // before it returns to the store. A delayed test task cannot miss this window.
+        func planWhileChanging(_ change: @escaping (CleanupStore) -> Void) async throws -> Int {
+            var calls = 0
+            store.requestPlan(merging: false, followsSelection: true) { s in
+                let plan = await s.plan()
+                calls += 1
+                if calls == 1 {
+                    #expect(s.isPlanning && s.pending == nil)
+                    change(s)
+                }
+                return plan
             }
-            return plan
+            for _ in 0..<200 where store.isPlanning { try await Task.sleep(for: .milliseconds(5)) }
+            try #require(!store.isPlanning)
+            return calls
         }
-        // Checked while it works (the tiles and the checkboxes stay live): planned again, the sheet lists the new
-        // selection.
-        store.requestPlan(merging: false, followsSelection: true, waitingDryRun)
-        try await Task.sleep(for: .milliseconds(40))
-        #expect(store.isPlanning && store.pending == nil)
+
         let extra = try #require(store.items(in: "iosBackups").first)
-        store.setSelected(extra, true)
+        let added = try await planWhileChanging { $0.setSelected(extra, true) }
+        #expect(added == 2)
         let pending = try await pendingPlan(store)
         #expect(pending.plan.items.contains { $0.id == extra.id })
         #expect(pending.plan.estimatedBytes == store.selectedBytes)
         #expect(pending.plan.items.count == store.selectedCount)
         store.pending = nil
 
-        // Emptied meanwhile: no sheet at all.
-        slow = true
-        store.requestPlan(merging: false, followsSelection: true, waitingDryRun)
-        try await Task.sleep(for: .milliseconds(40))
-        store.selectAll(false)
-        for _ in 0..<200 where store.isPlanning { try await Task.sleep(for: .milliseconds(5)) }
-        #expect(!store.isPlanning && store.pending == nil)
-
-        // Left while it works (a new scan, 처음으로, another module): dropped when it lands.
+        // No stale sheet after emptying the selection or leaving the screen.
+        let emptied = try await planWhileChanging { $0.selectAll(false) }
+        #expect(emptied == 1 && store.pending == nil)
         store.applySmartSelection()
-        slow = true
-        store.requestPlan(merging: false, followsSelection: true, waitingDryRun)
-        try await Task.sleep(for: .milliseconds(40))
-        store.abandonPlanning()
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(!store.isPlanning && store.pending == nil)
+        let abandoned = try await planWhileChanging { $0.abandonPlanning() }
+        #expect(abandoned == 1 && store.pending == nil)
     }
 
     @Test func actualFreeSpaceIsFreshAndNeverSubstitutesTheFooter() async throws {
