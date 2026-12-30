@@ -19,6 +19,17 @@ struct Preferences: Codable, Equatable {
     var rootIdentity: String?
     var downloads: URL?
     var connected = Set<String>()
+    // Missing in RC 4. Connection permits inspection only until this app is opted in.
+    var documentControl: Set<String>?
+    func allowsControl(_ bundle: String) -> Bool {
+        connected.contains(bundle) && documentControl?.contains(bundle) == true
+    }
+    mutating func allowControl(_ value: Bool, for bundle: String) {
+        var set = documentControl ?? []
+        if value && connected.contains(bundle) { set.insert(bundle) }
+        else { set.remove(bundle); quitAllowed.remove(bundle) }
+        documentControl = set
+    }
     var quitAllowed = Set<String>()
 
     var policy: AutomationPolicy {
@@ -259,7 +270,7 @@ public final class AutomationModel: ObservableObject {
         return true
     }
     var journalURL: URL?
-    var journalBlocked = false
+    @Published var journalBlocked = false
     @Published var notice: UserMessage?
     @Published var feedback: Event?
     @Published var tracker = ActivityTracker()

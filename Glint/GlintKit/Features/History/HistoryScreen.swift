@@ -7,6 +7,8 @@ import SwiftUI
 /// raised cards, e1, a lit lip), wells for the items. The store is the app's (`model.history`), so Put Back state
 /// survives the sheet.
 struct HistoryScreen: View {
+    @AppStorage("privacy.sharing") private var sharing = false
+    @AppStorage("privacy.hideHistory") private var hideHistory = false
     enum Tab: Hashable { case cleanups, scans }
 
     @Environment(AppModel.self) private var model
@@ -16,6 +18,19 @@ struct HistoryScreen: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        if sharing || hideHistory {
+            VStack(spacing: 16) {
+                Image(systemName: "eye.slash").font(.largeTitle)
+                Text(L("정리 기록의 파일 정보를 가렸습니다", "History details are hidden")).font(.headline)
+                if !sharing {
+                    Button(L("이름과 경로 표시", "Show names and paths")) { hideHistory = false }
+                }
+                Button(L("닫기", "Close")) { dismiss() }.keyboardShortcut(.cancelAction)
+            }.frame(minWidth: 520, minHeight: 340)
+        } else { historyContent }
+    }
+
+    @ViewBuilder private var historyContent: some View {
         let store = model.history
         VStack(alignment: .leading, spacing: 0) {
             header(store)

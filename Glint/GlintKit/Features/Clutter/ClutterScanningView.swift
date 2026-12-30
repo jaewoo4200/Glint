@@ -99,6 +99,9 @@ enum ClutterScanStage {
 /// counters (three candidate kinds and the Downloads items listed). Numbers roll as progress lands (the engine reports at most 10 times a second).
 /// Bar: [파일 N개 · 3단계 중 N단계 끝남][중지 (Esc)] (drawn by the shell).
 struct ClutterScanningView: View {
+    @AppStorage("privacy.hidePaths") private var maskPaths = false
+    @AppStorage("privacy.sharing") private var sharing = false
+    private var hidePaths: Bool { maskPaths || sharing }
     @Environment(AppModel.self) private var model
     @Environment(\.glintPalette) private var p
     @GlintA11yState private var a
@@ -147,14 +150,16 @@ struct ClutterScanningView: View {
                     .padding(.top, GlintTheme.Space.s)
                     .contentTransition(.opacity)
                     .animation(a.reduceMotion ? nil : .easeOut(duration: GlintTheme.Motion.quick), value: progress?.phase)
-                Text(progress?.currentPath.map(Self.tilde) ?? " ")
+                Text(store.walkLabel + (store.estimatedWalkSeconds != nil ? store.liveRate.map { " · " + $0 } ?? "" : ""))
+                    .font(.callout.monospacedDigit()).foregroundStyle(p.textSecondary)
+                Text(hidePaths ? L("경로 가림", "Hidden path") : progress?.currentPath.map(Self.tilde) ?? " ")
                     .font(GlintTheme.Typography.path)
                     .foregroundStyle(p.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.head)
                     .padding(.top, GlintTheme.Space.s)
                     .accessibilityLabel(L("지금 살펴보는 위치", "Current location"))
-                    .accessibilityValue(progress?.currentPath ?? "")
+                    .accessibilityValue(hidePaths ? L("경로 가림", "Hidden path") : progress?.currentPath ?? "")
                 Text(L("아직 아무것도 지우지 않아요. 다 찾은 다음 보여 드릴게요.", "Nothing has been deleted. Results will appear after the scan."))
                     .font(GlintTheme.Typography.body)
                     .foregroundStyle(p.textSecondary)

@@ -48,6 +48,6 @@ The binary paths above are those produced by this Mac's SwiftPM/Xcode build back
 
 The CLI's TCC attribution may differ from launching the Glint app in Finder. Its permission result is evidence for this execution context, not proof of the app bundle's permission state.
 
-## RC 4 build 13
+## RC 5 build 14
 
 All 11 checks in the helper-free fixture run passed, including real Trash moves, a fresh JSONL reader, restoring a generated installer through the automation receipt, verifying its identity and content, and fixture cleanup. The automation check uses the item URL returned by macOS without opening the Trash directory. Tests of granted and revoked file access use a synthetic directory. The CLI does not establish Finder launch permissions or test user documents in real editors.

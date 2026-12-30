@@ -28,7 +28,14 @@ extension Color {
 struct Dashboard: View {
     var inline = false
     @EnvironmentObject var model: AutomationModel
+    @AppStorage("privacy.sharing") private var sharing = false
     var body: some View {
+        if sharing {
+            Label(automationText("화면 공유 중 자동화 정보 가림", "Automation hidden while sharing"), systemImage: "eye.slash")
+                .frame(minWidth: 460, minHeight: 300)
+        } else { dashboard }
+    }
+    private var dashboard: some View {
         HStack(spacing: 0) {
             if !inline { Sidebar().frame(width: 195); Divider() }
             VStack(spacing: 0) {

@@ -63,7 +63,7 @@ targets:
         PRODUCT_NAME: GlintHelper
         PRODUCT_BUNDLE_IDENTIFIER: com.jaewoolee.Glint.helper
         MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "13"
+        CURRENT_PROJECT_VERSION: "14"
         SKIP_INSTALL: YES
         # A command-line tool gets no Info.plist by default; an embedded one carries its identifier and version.
         CREATE_INFOPLIST_SECTION_IN_BINARY: YES
@@ -114,7 +114,7 @@ targets:
         PRODUCT_NAME: Glint
         PRODUCT_BUNDLE_IDENTIFIER: com.jaewoolee.Glint
         MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "13"
+        CURRENT_PROJECT_VERSION: "14"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Glint
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities

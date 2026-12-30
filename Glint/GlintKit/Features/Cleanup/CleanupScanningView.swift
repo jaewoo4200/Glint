@@ -6,6 +6,9 @@ import SwiftUI
 /// row per group. Ring and rows read the same `scanStages`, so they cannot disagree. The arcs interpolate over
 /// `Motion.progress` (the ring's own animation) and the numerals roll with them; the comet runs on the scan clock.
 struct CleanupScanningView: View {
+    @AppStorage("privacy.hidePaths") private var maskPaths = false
+    @AppStorage("privacy.sharing") private var sharing = false
+    private var hidePaths: Bool { maskPaths || sharing }
     @Environment(AppModel.self) private var model
     @Environment(\.glintPalette) private var p
     @GlintA11yState private var a
@@ -42,14 +45,14 @@ struct CleanupScanningView: View {
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, GlintTheme.Space.s)
-                Text(store.progress?.currentPath.map(CleanupFormat.path) ?? " ")
+                Text(hidePaths ? L("경로 가림", "Hidden path") : store.progress?.currentPath.map(CleanupFormat.path) ?? " ")
                     .font(GlintTheme.Typography.path)
                     .foregroundStyle(p.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.head)
                     .padding(.top, GlintTheme.Space.s)
                     .accessibilityLabel(L("지금 보는 위치", "Current location"))
-                    .accessibilityValue(store.progress?.currentPath ?? "")
+                    .accessibilityValue(hidePaths ? L("경로 가림", "Hidden path") : store.progress?.currentPath ?? "")
                 Text(L("아직 아무것도 지우지 않아요. 다 찾은 다음 보여 드릴게요.", "Nothing has been deleted. Results will appear after the scan."))
                     .font(GlintTheme.Typography.body)
                     .foregroundStyle(p.textSecondary)
@@ -101,6 +104,9 @@ struct CleanupScanningView: View {
 /// numeral in it, the item count and the path being disposed, what happens to it, and one stage row per group.
 /// The disposal cannot be stopped half way (the bar shows 중지 disabled).
 struct CleanupCleaningView: View {
+    @AppStorage("privacy.hidePaths") private var maskPaths = false
+    @AppStorage("privacy.sharing") private var sharing = false
+    private var hidePaths: Bool { maskPaths || sharing }
     @Environment(AppModel.self) private var model
     @Environment(\.glintPalette) private var p
     @GlintA11yState private var a
@@ -144,14 +150,14 @@ struct CleanupCleaningView: View {
                     .contentTransition(.numericText(value: Double(completed)))
                     .animation(a.reduceMotion ? nil : .easeOut(duration: GlintTheme.Motion.quick), value: completed)
                     .padding(.top, GlintTheme.Space.s)
-                Text(progress?.currentPath.map(CleanupFormat.path) ?? " ")
+                Text(hidePaths ? L("경로 가림", "Hidden path") : progress?.currentPath.map(CleanupFormat.path) ?? " ")
                     .font(GlintTheme.Typography.path)
                     .foregroundStyle(p.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.head)
                     .padding(.top, GlintTheme.Space.s)
                     .accessibilityLabel(L("지금 정리하는 위치", "Cleaning now"))
-                    .accessibilityValue(progress?.currentPath ?? "")
+                    .accessibilityValue(hidePaths ? L("경로 가림", "Hidden path") : progress?.currentPath ?? "")
                 Text(L("확인한 항목만 지우고, 지우기 직전에 한 번 더 확인해요. 그사이 바뀐 파일이나 실행 중인 앱의 파일은 건너뛰어요.", "Glint rechecks confirmed items before removal and skips files that changed or belong to running apps."))
                     .font(GlintTheme.Typography.body)
                     .foregroundStyle(p.textSecondary)

@@ -9,7 +9,7 @@ import Darwin
 import Foundation
 
 public struct ClutterScanner: ClutterScanning {
-    private let memo = DigestMemo()
+    private let memo: DigestMemo
     private let policy: SafetyPolicy
     private let now: @Sendable () -> Date
     private let fullDiskAccess: @Sendable () async -> FullDiskAccessStatus
@@ -22,7 +22,8 @@ public struct ClutterScanner: ClutterScanning {
 
     public init(policy: SafetyPolicy, fullDiskAccess: @escaping @Sendable () async -> FullDiskAccessStatus = { .unknown },
                 now: @escaping @Sendable () -> Date = { Date() }, runningApps: any RunningAppsProviding = NoRunningApps(),
-                hashConcurrency: Int = ClutterScanner.defaultHashConcurrency) {
+                hashConcurrency: Int = ClutterScanner.defaultHashConcurrency, cacheURL: URL? = nil) {
+        self.memo = DigestMemo(url: cacheURL)
         self.policy = policy
         self.fullDiskAccess = fullDiskAccess
         self.now = now
@@ -41,8 +42,10 @@ public struct ClutterScanner: ClutterScanning {
                 let walker = ClutterWalker(request: request, policy: policy, now: now(), fullDiskAccess: fda,
                                            runningBrowsers: running, hashConcurrency: low ? 1 : hashConcurrency,
                                            continuation: continuation)
+                memo.prepare()
                 walker.memo = memo
                 await walker.run()
+                if !Task.isCancelled { memo.flush() }
                 continuation.finish()
             }
             continuation.onTermination = { _ in task.cancel() }
@@ -125,9 +128,16 @@ final class ClutterWalker {
 
     func run() async {
         for kind in request.roots {
-            guard case .success(let root) = policy.makeRoot(kind) else { continue }
+            let root: AllowedRoot
+            switch policy.makeRoot(kind) {
+            case .success(let value): root = value
+            case .failure(.vanished): continue
+            case .failure(.needsFullDiskAccess): issues.needsFullDiskAccess += 1; continue
+            case .failure(.posix(EACCES)): issues.permissionDenied += 1; continue
+            case .failure: issues.other += 1; continue
+            }
             guard case .opened(let dir, _) = Posix.openComponents(root.canonicalPath),
-                  case .success(let sfs) = dir.statfs() else { continue }
+                  case .success(let sfs) = dir.statfs() else { issues.other += 1; continue }
             if case .clutter(.downloads) = kind {
                 listDownloads(dir, root: root)
             } else {
@@ -136,6 +146,7 @@ final class ClutterWalker {
             }
         }
         if Task.isCancelled { finish(cancelled: true, duplicates: [], similar: ([], 0)); return }
+        progress(phase: .walking, path: nil, force: true)
         markIncompleteDownloads()
         let duplicates = request.findDuplicates ? await findDuplicates() : []
         let copies = Set(duplicates.flatMap { $0.members.dropFirst().map(\.path) })
@@ -219,7 +230,14 @@ final class ClutterWalker {
             issues.record(ScanIssueKind(errno: e.code, ownerIsCurrentUser: nil), path: dirPath)
             return
         }
-        for (offset, entry) in entries.enumerated() {
+        // mtime is a scheduling hint only. A change deep in a tree need not modify
+        // its parent, so still enumerate every directory and revalidate each file.
+        let ordered: [DirectoryEntry]
+        if depth <= 2, entries.count <= 4096, let cutoff = memo?.modifiedAfter {
+            let recent: (DirectoryEntry) -> Bool = { $0.kind == .directory && $0.mtimeNanoseconds > cutoff }
+            ordered = entries.filter(recent) + entries.filter { !recent($0) }
+        } else { ordered = entries }
+        for (offset, entry) in ordered.enumerated() {
             if Task.isCancelled || (offset.isMultiple(of: 256) && request.session?.proceed() == false) { return }
             if entry.error != 0 {
                 issues.record(ScanIssueKind(errno: entry.error, ownerIsCurrentUser: entry.ownerUID == getuid()), path: dirPath + "/" + entry.name)
@@ -227,7 +245,10 @@ final class ClutterWalker {
             }
             switch entry.kind {
             case .directory:
-                if request.skipBuildFolders && ["node_modules", ".build", "DerivedData", ".gradle", ".next", "Pods", ".venv"].contains(entry.name) { continue }
+                if ["node_modules", ".build", "DerivedData", ".gradle", ".next", "Pods", ".venv"].contains(entry.name) {
+                    request.session?.sawBuildFolder()
+                    if request.skipBuildFolders { continue }
+                }
                 if depth == 0, request.focusCommonFolders, root.kind == .clutter(.home),
                    !ClutterRequest.commonFolders.contains(entry.name) { continue }
                 let childPath = dirPath + "/" + entry.name

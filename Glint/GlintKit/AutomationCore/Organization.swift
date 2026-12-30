@@ -19,6 +19,26 @@ public struct MoveResult: Sendable, Identifiable, Codable {
     public let message: String
     fileprivate let record: OrganizationRecord?
     public var canUndo: Bool { success && record != nil }
+
+    /// An interrupted undo is complete only when the exact item returned and its old slot is empty.
+    public func undoCompleted(root: URL) throws -> Bool {
+        guard let record, let category = Organizer.category(for: source.lastPathComponent),
+              source.isFileURL, destination.isFileURL else { throw OrganizationError.changed }
+        let name = source.lastPathComponent
+        let base = try OrganizationDirectory(root: root)
+        guard base.id == record.root, source.path == root.appendingPathComponent(name).path,
+              destination.path == root.appendingPathComponent(category).appendingPathComponent(name).path,
+              let folder = try base.subfolder(category, create: false), folder.id == record.folder
+        else { throw OrganizationError.changed }
+        if let current = try? folder.candidate(name, now: Date()), current == record.file { return false }
+        try folder.requireVacancy(name)
+        let restored = try base.candidate(name, now: Date())
+        let before = record.file
+        guard restored.node == before.node, restored.bytes == before.bytes,
+              restored.modified == before.modified, restored.modifiedNS == before.modifiedNS
+        else { throw OrganizationError.changed }
+        return true
+    }
 }
 
 /// Persist only enough information to recognize a completed rename after an interruption.

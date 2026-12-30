@@ -36,6 +36,8 @@ public struct MenuBarScreen: View {
     @AppStorage("status.showDevices") private var showDevices = true
     @AppStorage("status.showPower") private var showPower = true
     @State private var panelID = UUID()
+    @State private var asleep = false
+    @AppStorage("privacy.sharing") private var sharing = false
     /// Only the transient status item can lose its anchor. Never move an ordinary user-positioned window.
     private var menuBar: MenuBarPreference?
     @State private var presentation = 0
@@ -58,7 +60,7 @@ public struct MenuBarScreen: View {
                 ScrollView { readings(facts) }
             }
             .frame(maxHeight: preview ? nil : max(170, available - 202))
-            if !preview && model.mode == .live {
+            if !preview && !sharing && model.mode == .live {
                 AutomationControls(model: model.automation, windowID: GlintAutomationWindow.id)
                     .padding(.horizontal, 6)
             }
@@ -101,10 +103,27 @@ public struct MenuBarScreen: View {
             let screens = NSScreen.screens
             let target = screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
             if let target, let point = Self.recoveryOrigin(for: window.frame,
-                                                            screens: screens.map(\.frame),
+                                                            screens: screens.map(\.visibleFrame),
                                                             target: target.visibleFrame) {
                 window.setFrameOrigin(point)
             }
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)) { _ in
+            guard !preview else { return }
+            asleep = true
+            model.menuBar.setPanel(panelID, visible: false)
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in
+            guard !preview else { return }
+            asleep = false
+            if let window = host.window, window.isVisible, window.occlusionState.contains(.visible) {
+                panelOpened()
+                Task { await model.refreshDisk() }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+            guard !preview, menuBar != nil, host.window?.isVisible == true else { return }
+            presentation += 1
         }
         .onDisappear { if !preview { model.menuBar.setPanel(panelID, visible: false) } }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
@@ -117,7 +136,7 @@ public struct MenuBarScreen: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { note in
             guard !preview, host.owns(note), let window = host.window else { return }
-            let visible = menuBar?.isInserted != false && window.isVisible && window.occlusionState.contains(.visible)
+            let visible = !asleep && menuBar?.isInserted != false && window.isVisible && window.occlusionState.contains(.visible)
             model.menuBar.setPanel(panelID, visible: visible)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { note in
@@ -127,14 +146,17 @@ public struct MenuBarScreen: View {
     }
 
     private func panelOpened() {
-        guard menuBar?.isInserted != false else { return }
+        guard !asleep, menuBar?.isInserted != false else { return }
         model.menuBar.setPanel(panelID, visible: true)
         if menuBar != nil { presentation += 1 }
     }
 
     static func recoveryOrigin(for frame: CGRect, screens: [CGRect], target: CGRect) -> CGPoint? {
         guard !frame.isEmpty, !target.isEmpty, !screens.isEmpty,
-              !screens.contains(where: { !$0.intersection(frame).isEmpty }) else { return nil }
+              !screens.contains(where: {
+                  let visible = $0.intersection(frame)
+                  return !visible.isEmpty && visible.width >= min(frame.width, 160) && visible.height >= min(frame.height, 120)
+              }) else { return nil }
         return CGPoint(x: max(target.minX, target.maxX - frame.width - 12),
                        y: max(target.minY, target.maxY - frame.height - 8))
     }
@@ -260,7 +282,7 @@ public struct MenuBarScreen: View {
             if showPower, let health = vitals?.battery?.health {
                 Text(L("배터리 상태 · ", "Battery health · ") + health).font(.caption)
             }
-            if showDevices {
+            if showDevices && !sharing {
                 MenuBarDevicesWellView(well: MenuBarRules.devicesWell(facts.devices, reading: !preview || model.menuBar.isSampling))
             }
         }

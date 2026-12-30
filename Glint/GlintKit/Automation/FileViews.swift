@@ -44,6 +44,9 @@ struct SortView: View {
     @State private var picked: Set<URL> = []
     @State private var enable = false
     @State private var confirmUndo = false
+    @State private var undoID: UUID?
+    @State private var singleID: UUID?
+    @State private var resetJournal = false
     @State private var confirmMove = false
     private var selected: [OrganizationItem] { model.files.filter { picked.contains($0.id) } }
 
@@ -59,7 +62,7 @@ struct SortView: View {
                 Spacer()
                 Toggle(automationText("자동 분류", "Automatic sorting"), isOn: Binding(get: { model.preferences.autoSort }, set: { on in
                     if on { enable = true } else { model.preferences.autoSort = false }
-                })).labelsHidden().toggleStyle(.switch).controlSize(.small).disabled(model.filesChecked == nil)
+                })).labelsHidden().toggleStyle(.switch).controlSize(.small).disabled(model.filesChecked == nil || model.journalBlocked)
             }
             .alert(automationText("자동 분류를 켤까요?", "Turn on automatic sorting?"), isPresented: $enable) {
                 Button(automationText("취소", "Cancel"), role: .cancel) {}
@@ -68,22 +71,56 @@ struct SortView: View {
                 Text(automationText("미리보기 선택과 관계없이 이 폴더의 모든 분류 가능 파일과 새 파일을 이동합니다. 다른 앱의 최근 파일 경로나 연결이 달라질 수 있습니다.", "All eligible files, including new files, will be moved regardless of your preview selection. Recent file links in other apps may change."))
             }
         }
-        if let batch = model.lastUndo {
-            Panel(inset: 15) {
-                HStack {
-                    Symbol(icon: "arrow.uturn.backward", color: .aquaGreen)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(automationText("최근 이동 \(batch.moves.count)개", "Last batch · \(batch.moves.count) files")).fontWeight(.semibold)
-                        Note(text: "\(displayPath(batch.root)) · " + batch.date.formatted(date: .abbreviated, time: .shortened))
-                    }
-                    Spacer()
-                    Button(automationText("이동 취소", "Undo Move")) { confirmUndo = true }
+        if model.journalBlocked {
+            Panel {
+                Head(title: automationText("복구 기록 확인 필요", "Review recovery information"))
+                Note(text: automationText("기록을 확인할 때까지 분류를 중지합니다. 원본과 대상 폴더를 확인하세요.", "Sorting is paused. Review both locations before continuing."))
+                if let url = model.journalURL {
+                    HStack {
+                        Reveal(url: url)
+                        Button(automationText("다시 확인", "Retry")) { model.installRecovery(at: url) }
+                        Button(automationText("기록 격리…", "Archive journal…")) { resetJournal = true }
+                    }.disabled(model.busy != nil)
                 }
             }
-            .alert(automationText("최근 이동을 취소할까요?", "Undo the last move?"), isPresented: $confirmUndo) {
+            .alert(automationText("복구 기록을 별도로 보관할까요?", "Archive recovery journal?"), isPresented: $resetJournal) {
+                Button(automationText("취소", "Cancel"), role: .cancel) {}
+                Button(automationText("보관 후 새로 시작", "Archive and reset")) { model.archiveBlockedJournal() }
+            } message: {
+                Text(automationText("파일은 이동하지 않습니다. 기존 분류 취소 정보는 별도 파일에 보관되며 화면에서는 사라집니다.", "Your files stay in place. Previous undo data is archived and removed from this list."))
+            }
+        } else if !model.undoBatches.isEmpty {
+            Panel(inset: 15) {
+                Head(title: automationText("분류 되돌리기", "Undo sorting"))
+                ForEach(model.undoBatches.reversed(), id: \.moves.first?.id) { batch in
+                    DisclosureGroup {
+                        ForEach(batch.moves) { move in
+                            HStack {
+                                Text(move.destination.lastPathComponent).lineLimit(1).truncationMode(.middle)
+                                Spacer()
+                                Button(automationText("이 파일 복원", "Restore file")) {
+                                    undoID = batch.moves.first?.id; singleID = move.id; confirmUndo = true
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack {
+                            Text(displayPath(batch.root)).lineLimit(1).truncationMode(.middle)
+                            Spacer()
+                            Text(batch.date.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(.secondary)
+                            Button(automationText("\(batch.moves.count)개 복원", "Restore \(batch.moves.count)")) {
+                                undoID = batch.moves.first?.id; singleID = nil; confirmUndo = true
+                            }
+                        }
+                    }.disabled(model.busy != nil)
+                }
+            }
+            .alert(automationText("선택한 이동을 취소할까요?", "Undo selected moves?"), isPresented: $confirmUndo) {
                 Button(automationText("돌아가기", "Go Back"), role: .cancel) {}
-                Button(automationText("원래 위치로 이동", "Restore Original Locations")) { model.undo() }
-            } message: { Text(automationText("이동 후 변경된 파일은 건너뛰며 자동 분류가 꺼집니다.", "Changed files will be skipped. Automatic sorting will turn off.")) }
+                Button(automationText("원래 위치로 이동", "Restore Original Locations")) {
+                    if let undoID { model.undo(batchID: undoID, only: singleID) }
+                }
+            } message: { Text(automationText("변경되거나 이름이 겹친 파일은 건너뛰며 자동 분류가 꺼집니다.", "Changed or conflicting files will be skipped. Automatic sorting will turn off.")) }
         }
         Panel {
             HStack {

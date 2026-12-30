@@ -101,7 +101,9 @@ public final class MenuBarStore {
                 sinceDevices = .zero
                 await takeDevices(mine)
             }
-            pause = ProcessInfo.processInfo.isLowPowerModeEnabled ? Self.interval * 2 : Self.interval
+            let process = ProcessInfo.processInfo
+            pause = process.isLowPowerModeEnabled || process.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+                ? Self.interval * 2 : Self.interval
         }
     }
 

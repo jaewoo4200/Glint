@@ -194,6 +194,7 @@ public actor DisposalEngine: Disposing {
         let protection = plan.items.contains { TrashProtection.applies($0.candidate) }
             ? TrashProtection(await log.readHistory(days: 30)) : nil
         var permitsInstaller: InstallerReview?
+        let keeperMemo = DigestMemo()
         var helperItems: [PlannedDisposal] = []
         for item in plan.items {
             if Task.isCancelled {
@@ -224,7 +225,7 @@ public actor DisposalEngine: Disposing {
                 continue
             }
             if case .helper = item.route { helperItems.append(item); continue }
-            let step = await dispose(item, plan: plan, ignore: ignore)
+            let step = await dispose(item, plan: plan, ignore: ignore, keeperMemo: keeperMemo)
             emit(step.result, trashedBytes: step.trashedBytes)
             if step.haltBatch {
                 Log.dispose.fault("Cleanup stopped after a failed identity or history check")
@@ -325,7 +326,7 @@ public actor DisposalEngine: Disposing {
         var haltBatch = false
     }
 
-    private func dispose(_ item: PlannedDisposal, plan: DisposalPlan, ignore: IgnoreMatcher) async -> Step {
+    private func dispose(_ item: PlannedDisposal, plan: DisposalPlan, ignore: IgnoreMatcher, keeperMemo: DigestMemo) async -> Step {
         let c = item.candidate
         func result(_ outcome: DisposalOutcome, freed: ByteCount = 0, trashedPath: String? = nil,
                     failure: DisposalFailure? = nil) -> DisposalItemResult {
@@ -377,6 +378,12 @@ public actor DisposalEngine: Disposing {
         do { try await log.append(intent) } catch {
             HistoryWriteWarning.report()
             return Step(result: result(.failed, failure: .error(error)), haltBatch: true)
+        }
+        // The intent write above suspends. Reopen the survivor after it, before changing any file.
+        if let kept = item.retainedCopies,
+           !kept.allSatisfy({ $0.matchesTarget(c, cache: keeperMemo) &&
+               $0.valid(policy: policy, ignore: ignore, cache: keeperMemo) }) {
+            return await saveResult(Step(result: result(.skipped, failure: .refused(.changed("retainedCopy")))), intent: intent)
         }
         var step = Step(result: result(.skipped))
         switch item.method {

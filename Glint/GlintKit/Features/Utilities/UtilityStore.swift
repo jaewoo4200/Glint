@@ -158,6 +158,12 @@ struct QuickSearchEntry: Identifiable {
         reviewedQuestion = text
         reviewed = digest; reply = nil; message = nil
     }
+    static func mayIncludePersonalData(_ text: String) -> Bool {
+        let lower = text.lowercased()
+        return ["/users/", "/volumes/", "~/", "@", "sk-", "github_", "ghp_", "gho_", "ghs_", "bearer "]
+            .contains { lower.contains($0) }
+    }
+
     public func sendReviewed() {
         guard !isRunning, let digest = reviewed else { return }
         let provider = provider, model = model, question = reviewedQuestion, id = UUID()

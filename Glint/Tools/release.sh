@@ -107,12 +107,12 @@ fi
 [[ "$MODE" == beta || "$MODE" == rc || "$MODE" == local || "$MODE" == candidate ]] || die "usage: Tools/release.sh beta | rc | local | candidate | notarize CANDIDATE_DIR"
 [[ $# == 1 ]] || die "unexpected arguments"
 VERSION="${GLINT_VERSION:-0.1.0}"
-BUILD="${GLINT_BUILD:-13}"
+BUILD="${GLINT_BUILD:-14}"
 [[ "$VERSION" =~ ^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$ && "$BUILD" =~ ^[1-9][0-9]*$ ]] || die "invalid version/build"
 TAG="v$VERSION"
 if [[ "$MODE" == beta || "$MODE" == rc ]]; then
   if [[ "$MODE" == rc ]]; then
-    NUMBER="${GLINT_RC:-4}"
+    NUMBER="${GLINT_RC:-5}"
   else
     NUMBER="${GLINT_BETA:?Set a new beta number}"
   fi

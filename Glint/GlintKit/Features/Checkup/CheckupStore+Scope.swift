@@ -20,10 +20,13 @@ extension CheckupStore {
     private static let comparingStart = 0.92
     private static let clutterDone = 0.97
 
-    static func clutterProgress(_ progress: ClutterProgress?) -> Double {
+    static func clutterProgress(_ progress: ClutterProgress?, previous: Int = 0) -> Double {
         guard let p = progress else { return 0.04 }
         switch p.phase {
-        case .walking: return 0.08 + 0.6 * (1 - exp(-Double(p.filesSeen) / 60))
+        case .walking:
+            let ratio = previous > 0 ? Double(p.filesSeen) / Double(previous) :
+                log1p(Double(p.filesSeen)) / log1p(1_000_000)
+            return 0.08 + 0.60 * min(1, ratio)
         case .hashing:
             switch p.duplicatePass {
             case .samples(let count, let total): return 0.72 + 0.08 * min(1, Double(count) / Double(max(total, 1)))

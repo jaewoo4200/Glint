@@ -9,6 +9,11 @@ import SwiftUI
 /// inside a screen is that screen's own: the results tiles and panels reveal with the stagger, the scanning ring
 /// sweeps, the done hero plays the completion sequence, so the router adds no travel of its own.
 struct ClutterScreen: View {
+    private static func coverage(_ issues: ScanIssues) -> ScanCoverage {
+        var value = ScanCoverage()
+        value.add(issues)
+        return value
+    }
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -17,7 +22,19 @@ struct ClutterScreen: View {
             switch store.phase {
             case .idle: ClutterIdleView().transition(.opacity)
             case .scanning: ClutterScanningView().transition(.opacity)
-            case .results: ClutterReviewView().transition(.opacity)
+            case .results:
+                ClutterReviewView().safeAreaInset(edge: .top) {
+                    if store.suggestBuildExclusion && !store.skipBuildFolders {
+                        Button(L("개발 빌드 폴더가 많아요. 제외하고 다시 검사", "Many build folders found. Skip them and rescan")) {
+                            store.skipBuildFolders = true
+                            store.startScan()
+                        }.buttonStyle(.glass)
+                    }
+                    if let issues = store.result?.issues {
+                        let coverage = Self.coverage(issues)
+                        CoverageNotice(coverage: coverage)
+                    }
+                }.transition(.opacity)
             case .removing: ClutterRemovingView().transition(.opacity)
             case .done: ClutterDoneView().transition(.opacity)
             }
@@ -311,6 +328,7 @@ enum ClutterCopy {
             case .busy: return L("다른 앱이 쓰고 있어서 건너뛰었어요", "Skipped because another app is using it")
             case .ownerRunning(let app): return L("\(app)이(가) 쓰고 있어서 건너뛰었어요", "Skipped because \(app) is using it")
             case .vanished: return L("이미 없어진 파일이에요", "File no longer exists")
+            case .changed("retainedCopy"): return L("보관할 파일을 확인할 수 없어 건너뛰었어요. 다시 검사해 주세요.", "Kept file unavailable or changed. Scan again.")
             case .changed: return L("스캔한 뒤에 바뀌어서 건너뛰었어요", "Skipped because it changed after scanning")
             case .ignoredByUser, .containsIgnored: return L("무시 목록에 있어서 건너뛰었어요", "Skipped because it is ignored")
             case .cloudSynced: return L("iCloud에 동기화되는 파일이라 건너뛰었어요", "Skipped because it syncs with iCloud")

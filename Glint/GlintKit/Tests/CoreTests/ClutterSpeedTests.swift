@@ -4,6 +4,48 @@ import Testing
 
 @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["GLINT_CLUTTER_BENCH"] == "1"))
 struct ClutterSpeedTests {
+    @Test func mixedRestartAndIncrementalScan() async throws {
+        let h = try DiskScannerTests.Harness()
+        let root = try h.fx.dir("home/Pictures")
+        let cache = h.fx.root.appending(path: "memo.json")
+        for i in 0..<12 {
+            let image = try ImageFixtures.render(i.isMultiple(of: 2) ? .circles : .blocks,
+                                                 width: 320, height: 240, noiseSeed: UInt64(i + 1))
+            _ = try ImageFixtures.write(image, to: root.appending(path: "\(i).png"))
+        }
+        for i in 0..<8 {
+            try h.fx.file("home/Movies/payload-\(i).mov", bytes: 8 * 1024 * 1024, fill: UInt8(i / 2))
+        }
+        for i in 0..<2000 {
+            try h.fx.file("home/Work/project-\(i % 10)/node_modules/\(i).js", bytes: 800)
+        }
+        var originalGroups: Int?
+        for trial in 0...3 {
+            if trial == 2 {
+                let url = h.fx.root.appending(path: "home/Movies/payload-0.mov")
+                try Data(repeating: 127, count: 8 * 1024 * 1024).write(to: url, options: .atomic)
+            }
+            let scanner = ClutterScanner(policy: h.policy, cacheURL: cache)
+            let session = ClutterSession()
+            var request = ClutterRequest(duplicateMinimumBytes: 4096, ignore: .empty(), similarMinimumBytes: 1)
+            request.session = session
+            request.skipBuildFolders = trial == 3
+            let start = ContinuousClock.now
+            var result: ClutterResult?
+            for await event in scanner.scan(request) {
+                if case .finished(let r) = event { result = r }
+            }
+            let r = try #require(result)
+            let count = r.duplicateGroups.count
+            if trial == 0 { originalGroups = count }
+            let expected = try #require(originalGroups)
+            #expect(expected >= 4 && count == expected - (trial >= 2 ? 1 : 0))
+            #expect(session.buildFolders == 10)
+            if trial > 0 { #expect(session.reused > 0) }
+            print("MixedScan trial=\(trial) groups=\(count) reused=\(session.reused) wall=\(start.duration(to: .now))")
+        }
+    }
+
     @Test func smallFilesAndMatchingSizes() async throws {
         let h = try DiskScannerTests.Harness()
         let home = try h.fx.dir("home")

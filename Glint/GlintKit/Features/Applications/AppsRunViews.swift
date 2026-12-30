@@ -74,6 +74,9 @@ enum AppsRunStages {
 /// Removing: one arc per stage of the plan (232 pt, the scan ring), the step as the centre number, the stage sentence,
 /// the current path, the stage list and the apps skipped so far (a force-quit retry is offered once the run ends).
 struct AppsRemovingView: View {
+    @AppStorage("privacy.hidePaths") private var maskPaths = false
+    @AppStorage("privacy.sharing") private var sharing = false
+    private var hidePaths: Bool { maskPaths || sharing }
     @Environment(AppModel.self) private var model
     @Environment(\.glintPalette) private var p
     @GlintA11yState private var a
@@ -129,7 +132,7 @@ struct AppsRemovingView: View {
                 .padding(.top, GlintTheme.Space.s)
                 .contentTransition(.opacity)
                 .animation(AppsMotion.stage(reduceMotion: a.reduceMotion), value: store.stage)
-            Text(store.removingProgress?.currentPath.map(AppsCopy.tilde) ?? " ")
+            Text(hidePaths ? L("경로 가림", "Hidden path") : store.removingProgress?.currentPath.map(AppsCopy.tilde) ?? " ")
                 .font(GlintTheme.Typography.path)
                 .foregroundStyle(p.textSecondary)
                 .lineLimit(1)

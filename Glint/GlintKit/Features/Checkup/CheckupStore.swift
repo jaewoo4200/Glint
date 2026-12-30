@@ -339,6 +339,13 @@ public final class CheckupStore {
     }
 
     /// What the module stores say about a stage, before `hasBegun(_:)`.
+    var coverage: ScanCoverage {
+        var value = ScanCoverage()
+        if let issues = clutter.result?.issues { value.add(issues) }
+        for category in cleanup.results.values { value.add(category.issues, root: category.access) }
+        return value
+    }
+
     private func reportedState(of area: Area) -> TileState {
         guard phase != .idle, let outcome = outcomes[area.module] else { return .waiting }
         if area == .applications || area == .performance {
@@ -351,6 +358,9 @@ public final class CheckupStore {
         }
         if area == .clutter {
             if let r = clutter.result, outcome == .finished {
+                var coverage = ScanCoverage()
+                coverage.add(r.issues)
+                if r.isClean && coverage.partial { return .failed(L("일부만 확인", "Partial scan")) }
                 return r.isClean ? .clean : .found(bytes: clutterFoundBytes, count: r.foundCount)
             }
             switch outcome {
@@ -363,6 +373,11 @@ public final class CheckupStore {
         let rows = categoryRows(area)
         if rows.allSatisfy({ $0.result != nil }) {
             let b = bytes(area)
+            if b == 0 {
+                var coverage = ScanCoverage()
+                for category in rows.compactMap(\.result) { coverage.add(category.issues, root: category.access) }
+                if coverage.partial { return .failed(L("일부만 확인", "Partial scan")) }
+            }
             return b > 0 ? .found(bytes: b, count: count(area)) : .clean
         }
         switch outcome {
@@ -384,7 +399,7 @@ public final class CheckupStore {
         }
         if area == .applications { return applications.catalogFinished ? 0.65 : 0.15 }
         if area == .performance { return performance.scanFraction }
-        if area == .clutter { return Self.clutterProgress(clutter.progress) }
+        if area == .clutter { return Self.clutterProgress(clutter.progress, previous: clutter.previousFiles) }
         let rows = categoryRows(area)
         guard !rows.isEmpty else { return 0 }
         let done = rows.filter { $0.result != nil }.count
@@ -533,7 +548,9 @@ public final class CheckupStore {
         guard phase == .scanning, let startedAt else { return nil }
         let f = scanFraction
         guard f >= 0.04, f < 1 else { return nil }
-        let elapsed = (now ?? self.now()).timeIntervalSince(startedAt)
+        guard !clutter.paused else { return nil }
+        if scanningArea == .clutter { return nil }
+        let elapsed = max(0, (now ?? self.now()).timeIntervalSince(startedAt) - clutter.session.pausedSeconds)
         return max(1, Int((elapsed * (1 - f) / f).rounded()))
     }
 

@@ -259,6 +259,10 @@ public struct DocumentAdapter: Sendable {
             event.setParam(Descriptor(enumCode: OSType(kAEAsk)), forKeyword: AEKeyword(keyAESaveOptions))
         }
         guard !Task.isCancelled else { throw DocumentError.blocked }
+        guard permission(for: doc.pid, ask: false) == .allowed,
+              connection.launchDate(doc.pid, appID: doc.appID) == doc.launched,
+              let url = doc.url, let stamp = DocumentStamp(url, home: home), stamp == doc.stamp
+        else { throw DocumentError.changed }
         _ = try target.send(event)
         do {
             let after: [String]

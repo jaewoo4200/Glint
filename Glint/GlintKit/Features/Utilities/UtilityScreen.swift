@@ -6,8 +6,18 @@ struct UtilityScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.glintPalette) private var p
     @State var panel: UtilityPanel
+    @AppStorage("privacy.sharing") private var sharing = false
 
     var body: some View {
+        if sharing {
+            VStack {
+                Label(L("공유 중 도구 가림", "Tools hidden while sharing"), systemImage: "eye.slash")
+                Button(L("닫기", "Close")) { dismiss() }.keyboardShortcut(.cancelAction)
+            }.frame(minWidth: 420, minHeight: 260)
+        } else { tools }
+    }
+
+    private var tools: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
                 Text(panel.title).font(.title2.bold())
@@ -176,6 +186,13 @@ private struct AssistantView: View {
                 if let preview = store.reviewedPreview {
                     GroupBox(L("\(store.provider.title)에 보낼 질문과 요약", "Question and summary for \(store.provider.title)")) {
                         VStack(alignment: .leading, spacing: 12) {
+                            Text(verbatim: "\(store.provider.title) · \(store.model) · \(preview.utf8.count) B")
+                                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            if AssistantStore.mayIncludePersonalData(store.reviewedQuestion) {
+                                Label(L("질문에서 경로, 이메일 또는 키로 보이는 내용을 발견했습니다. 보내기 전에 지워 주세요.",
+                                        "Check your question for paths, email addresses or keys before sending."), systemImage: "exclamationmark.shield")
+                                    .font(.callout).foregroundStyle(.orange)
+                            }
                             Text(preview).font(.caption.monospaced()).textSelection(.enabled)
                             Text(L("함께 보내는 안내: 한국어로 정리 순서와 주의점을 설명하며, 파일 내용 추측·명령 실행·자동 삭제를 하지 않도록 요청해요.", "Instructions request cleanup steps and warnings in English, without guessing file contents, running commands or deleting files."))
                                 .font(.caption).foregroundStyle(.secondary)

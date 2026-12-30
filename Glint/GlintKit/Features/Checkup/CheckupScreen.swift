@@ -14,7 +14,10 @@ struct CheckupScreen: View {
             switch store.phase {
             case .idle: CheckupIdleView()
             case .scanning: CheckupScanningView()
-            case .results, .running: CheckupResultsView()
+            case .results, .running:
+                CheckupResultsView().safeAreaInset(edge: .top) {
+                    if store.phase == .results { CoverageNotice(coverage: store.coverage) }
+                }
             case .done: CheckupDoneView(onRetry: store.requestRetry)
             }
         }
@@ -91,7 +94,7 @@ extension ShellBarState {
             let stages = CheckupStore.Area.allCases.count
             // A stage waiting for a disposal started on a module's screen says so instead of a time it cannot know.
             return ShellBarState(lead: "", live: { now in
-                (store.waitingFor.map { CheckupCopy.waiting(for: $0) } ?? (store.scanningArea == .clutter ? L("잡동사니 검사 중", "Checking clutter") : CheckupCopy.remaining(store.secondsRemaining(now: now))),
+                (store.waitingFor.map { CheckupCopy.waiting(for: $0) } ?? (store.scanningArea == .clutter ? model.clutter.walkLabel : CheckupCopy.remaining(store.secondsRemaining(now: now))),
                  L("\(stages)단계 중 \(store.finishedStageCount)단계 끝남", "\(store.finishedStageCount) of \(stages) steps complete"))
             }, secondary: GlintBarAction(title: L("중지", "Stop"), symbol: "stop.fill", shortcut: .cancelAction) { store.stop() },
                primary: store.scanningArea == .clutter && model.clutter.phase == .scanning ? model.clutter.scanPauseAction : nil)

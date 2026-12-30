@@ -544,7 +544,23 @@ extension MenuBarTests {
         }
     }
 
+    @Test func recoverWhenOnlyAnEdgeRemains() {
+        let usable = CGRect(x: 0, y: 0, width: 1440, height: 850)
+        let frame = CGRect(x: 1430, y: 10, width: 406, height: 640)
+        let point = MenuBarScreen.recoveryOrigin(for: frame, screens: [usable], target: usable)
+        #expect(point == CGPoint(x: 1022, y: 202))
+    }
+
     @Suite("Menu bar sampling") struct Sampling {
+        @Test func eightHoursOfSyntheticSamplesStayBounded() async {
+            let sleeper = ScriptedSleep(remaining: 14_400)
+            let store = MenuBarStore(vitals: CountingVitals(), devices: CountingDevices(), sleep: { [sleeper] in try await sleeper.sleep($0) })
+            await store.run()
+            #expect(store.freshSamples == 14_401)
+            #expect(store.history.count == 30)
+            #expect(!store.isSampling)
+        }
+
         @Test("status window and menu popover share readings until the last visible panel closes")
         func twoPanels() async throws {
             let vitals = CountingVitals()

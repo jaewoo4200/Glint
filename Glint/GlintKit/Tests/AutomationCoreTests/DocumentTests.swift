@@ -167,6 +167,15 @@ final class DocumentTests: XCTestCase {
 
     private func document() throws -> DocumentSnapshot { try XCTUnwrap(scan().first) }
 
+    func testPermissionRevokedWhileRecheckingDocument() throws {
+        let modified = try document()
+        fixture.onReadList = { [weak fixture] _ in fixture?.allowed = .denied }
+        XCTAssertThrowsError(try adapter.save(modified))
+        XCTAssertEqual(fixture.saveRequests, 0)
+        XCTAssertEqual(fixture.closeRequests, 0)
+        XCTAssertEqual(try String(contentsOf: fixture.file, encoding: .utf8), "original")
+    }
+
     func testSaveOnlyModifiedCloseOnlyCleanWithAskAndNoFileWrite() throws {
         let modified = try document()
         XCTAssertTrue(modified.canSave)

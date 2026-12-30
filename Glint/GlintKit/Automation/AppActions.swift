@@ -75,6 +75,7 @@ extension AutomationModel {
     }
 
     func disconnect(_ id: String) {
+        preferences.allowControl(false, for: id)
         preferences.connected.remove(id)
         preferences.quitAllowed.remove(id)
         docs.removeAll { $0.appID == id }
@@ -83,7 +84,7 @@ extension AutomationModel {
 
     func canQuit(_ app: AppRecord) -> Bool {
         guard !exclusions.isIgnored(bundleID: app.bundle), app.isCurrent, !app.active, !docs.contains(where: { $0.pid == app.pid }) else { return false }
-        return !app.supported || monitored.contains(app.id)
+        return !app.supported || (monitored.contains(app.id) && preferences.allowsControl(app.bundle))
     }
 
     func performRules() async {
@@ -127,7 +128,7 @@ extension AutomationModel {
               let url = doc.url, !exclusions.isIgnored(path: url.path),
               !automatic || (!preferences.paused && (save ? preferences.autoSave : preferences.autoClose)),
               let app = apps.first(where: { $0.pid == doc.pid && $0.bundle == doc.appID }),
-              preferences.connected.contains(doc.appID), monitored.contains(app.id),
+              preferences.allowsControl(doc.appID), monitored.contains(app.id),
               app.isCurrent, !app.active, save ? doc.canSave : (doc.canClose && !doc.modified) else {
             if !automatic { issue(automationText("작업 보류", "Action deferred"), automationText("사용 중이거나 문서 상태가 변경되었습니다. 새로고침 후 확인하세요.", "The document is in use or has changed. Refresh to check it again.")) }
             return

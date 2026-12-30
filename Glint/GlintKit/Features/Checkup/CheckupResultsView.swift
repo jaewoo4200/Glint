@@ -12,6 +12,9 @@ import SwiftUI
 /// while the hero, the counts and the projection roll their digits keyed on the selection. Reduce Motion: one
 /// simultaneous fade, values swapped.
 struct CheckupResultsView: View {
+    @AppStorage("privacy.hidePaths") private var maskPaths = false
+    @AppStorage("privacy.sharing") private var sharing = false
+    private var hidePaths: Bool { maskPaths || sharing }
     @Environment(AppModel.self) private var model
     @Environment(\.glintPalette) private var p
     @GlintA11yState private var a
@@ -90,7 +93,7 @@ struct CheckupResultsView: View {
                         .contentTransition(.numericText(value: Double(progress.completed)))
                         .animation(CheckupMotion.progress(a.reduceMotion), value: progress.completed)
                     // A stage waiting for a disposal started on a module's screen names it in place of the path.
-                    Text(store.waitingFor.map { CheckupCopy.waiting(for: $0) } ?? CheckupCopy.path(progress.currentPath))
+                    Text(hidePaths ? L("경로 가림", "Hidden path") : store.waitingFor.map { CheckupCopy.waiting(for: $0) } ?? CheckupCopy.path(progress.currentPath))
                         .font(GlintTheme.Typography.caption).foregroundStyle(p.textSecondary)
                         .lineLimit(1).truncationMode(.head)
                         .frame(maxWidth: 320, alignment: .trailing)

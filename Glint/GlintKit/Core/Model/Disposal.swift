@@ -30,6 +30,7 @@ public struct PlannedDisposal: Codable, Sendable, Identifiable, Hashable {
     public var candidate: Candidate
     public var method: DisposalMethod
     public var route: DisposalRoute
+    public var retainedCopies: [RetainedCopy]?
 
     public init(candidate: Candidate, method: DisposalMethod, route: DisposalRoute = .direct) {
         self.candidate = candidate

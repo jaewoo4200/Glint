@@ -42,8 +42,8 @@ struct AppsView: View {
                         if doc.reason != nil { Badge(title: automationText("보호", "Protected"), color: .secondary) }
                         else if doc.modified { Badge(title: automationText("수정됨", "Modified"), color: .orange) }
                         else { Badge(title: automationText("저장됨", "Saved"), color: .aquaGreen) }
-                        Button(automationText("저장", "Save")) { model.requestDocument(doc, save: true) }.disabled(!doc.canSave)
-                        Button(automationText("닫기", "Close")) { model.requestDocument(doc, save: false) }.disabled(!doc.canClose)
+                        Button(automationText("저장", "Save")) { model.requestDocument(doc, save: true) }.disabled(!doc.canSave || !model.preferences.allowsControl(doc.appID))
+                        Button(automationText("닫기", "Close")) { model.requestDocument(doc, save: false) }.disabled(!doc.canClose || !model.preferences.allowsControl(doc.appID))
                     }
                     if doc.id != docs.last?.id { Divider() }
                 }
@@ -153,7 +153,8 @@ struct SettingsView: View {
         }
 
         Panel {
-            Head(title: automationText("문서 앱 연결", "Connect document apps"))
+            Head(title: automationText("문서 앱 연결 · 실험적 기능", "Document connections · Experimental"))
+            Note(text: automationText("연결하면 상태만 읽습니다. 앱별로 제어를 허용하면 기존 자동화 규칙도 적용되며 원본이 변경될 수 있습니다. 복사본으로 먼저 확인하세요.", "Connections start read-only. Allowing control enables existing rules and can modify originals. Test with copies first."))
             Note(text: automationText("앱을 실행한 뒤 연결을 누르면 macOS가 자동화 권한을 요청할 수 있습니다. 이름 없는 문서, 지원하지 않는 형식과 클라우드 경로는 보호합니다.", "Start the app and choose Connect. macOS may request permission. Untitled documents, unsupported formats and cloud paths are protected."))
             ForEach(DocumentAdapter.supported) { item in
                 let app = model.apps.first { $0.bundle == item.id }
@@ -165,6 +166,10 @@ struct SettingsView: View {
                     Note(text: model.connections[item.id] ?? (app == nil ? (connected ? automationText("연결 설정됨 · 실행 대기", "Configured · Waiting for app") : automationText("실행 대기", "Waiting for app")) : automationText("연결 안 됨", "Disconnected")))
                     Spacer()
                     if connected {
+                        Toggle(automationText("제어 허용", "Allow control"), isOn: Binding(
+                            get: { model.preferences.allowsControl(item.id) },
+                            set: { model.preferences.allowControl($0, for: item.id) }
+                        )).toggleStyle(.switch).controlSize(.small).disabled(model.busy != nil)
                         Button(automationText("연결 해제", "Disconnect")) { model.disconnect(item.id) }
                     } else {
                         Button(automationText("연결", "Connect")) { if let app { model.connect(app) } }.disabled(app == nil)

@@ -9,6 +9,17 @@ import SwiftUI
 /// (ShellActionBar.swift) owned here so its pills morph between screens and modules.
 public struct ShellView: View {
     public static let mainWindowID = "main"
+    @AppStorage("privacy.sharing") private var sharing = false
+    private var shield: Bool {
+        guard sharing else { return false }
+        if model.showAutomation { return true }
+        switch model.selectedModule {
+        case .checkup: return model.checkup.phase != .idle && model.checkup.phase != .scanning
+        case .clutter: return model.clutter.phase != .scanning && model.clutter.phase != .idle
+        case .cleanup: return model.cleanup.phase != .scanning
+        default: return true
+        }
+    }
 
     @Environment(AppModel.self) private var model
     @SceneStorage("shell.module") private var storedModule = Module.checkup.rawValue
@@ -77,7 +88,15 @@ public struct ShellView: View {
     /// state. The bar lives outside the switch so its pills morph across modules (§4.4).
     private var detail: some View {
         ZStack {
-            if model.showAutomation && model.mode == .live {
+            if shield {
+                ContentUnavailableView {
+                    Label(L("화면 공유 모드", "Screen sharing mode"), systemImage: "eye.slash")
+                } description: {
+                    Text(L("개인 파일 정보가 있는 화면을 가렸습니다.", "This view contains personal file information."))
+                } actions: {
+                    Button(L("공유 모드 끄기", "Turn off sharing mode")) { sharing = false }
+                }
+            } else if model.showAutomation && model.mode == .live {
                 AutomationDashboard(model: model.automation, inline: true)
                     .padding(.horizontal, 16).padding(.bottom, 16)
             } else {
@@ -87,7 +106,7 @@ public struct ShellView: View {
             }
         }
         .animation(.easeOut(duration: GlintTheme.Motion.standard), value: model.selectedModule)
-        .overlay(alignment: .bottom) { if !model.showAutomation { ShellActionBar(namespace: barNamespace) } }
+        .overlay(alignment: .bottom) { if !model.showAutomation && !shield { ShellActionBar(namespace: barNamespace) } }
         // The sky drifts only behind the screen whose own scan runs (idle screens stay still, DESIGN.md §7).
         .background {
             GlintBackdrop(intensity: model.backdropIntensity, animated: model.isScanning(model.selectedModule))

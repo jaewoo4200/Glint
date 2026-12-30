@@ -3,11 +3,11 @@
 <p align="center">Mac에서 공간을 많이 차지하는 파일을 찾고, 어떤 사본을 남길지 직접 고르세요.</p>
 
 <p align="center">
-  <a href="https://github.com/jaewoo4200/Glint/releases/download/v0.1.0-rc.4/Glint-0.1.0-rc.4-arm64.zip"><strong>Glint 0.1.0 RC 4 다운로드 (ZIP · 10.2 MB)</strong></a><br>
-  Apple Silicon · macOS 26 이상 · <a href="https://github.com/jaewoo4200/Glint/releases/tag/v0.1.0-rc.4">릴리스 노트</a> · <a href="#처음-써-보기">기능 둘러보기</a> · <a href="https://github.com/jaewoo4200/Glint/issues/new">피드백 보내기</a> · <a href="PRIVACY.md">개인정보 처리 안내</a> · <a href="README.en.md">English guide</a>
+  <a href="https://github.com/jaewoo4200/Glint/releases/download/v0.1.0-rc.5/Glint-0.1.0-rc.5-arm64.zip"><strong>Glint 0.1.0 RC 5 다운로드 (ZIP · 빌드 14)</strong></a><br>
+  Apple Silicon · macOS 26 이상 · <a href="https://github.com/jaewoo4200/Glint/releases/tag/v0.1.0-rc.5">릴리스 노트</a> · <a href="#처음-써-보기">기능 둘러보기</a> · <a href="https://github.com/jaewoo4200/Glint/issues/new?template=bug_report.yml">피드백 보내기</a> · <a href="PRIVACY.md">개인정보 처리 안내</a> · <a href="README.en.md">English guide</a>
 </p>
 
-**처음 설치할 때는 위의 앱 ZIP을 받으세요.** GitHub의 `Source code` 파일은 직접 빌드할 때 사용합니다. [Swift 소스](Glint) · [빌드와 테스트](BUILDING.md) · [라이선스](#라이선스) · [RC 4 변경 사항](#rc-4에서-바뀐-점)
+**처음 설치할 때는 위의 앱 ZIP을 받으세요.** GitHub의 `Source code` 파일은 직접 빌드할 때 사용합니다. [Swift 소스](Glint) · [빌드와 테스트](BUILDING.md) · [라이선스](#라이선스) · [RC 5 변경 사항](#rc-5에서-바뀐-점)
 
 ## 설치와 확인
 
@@ -20,12 +20,12 @@
 
 ### 1. 내 Mac을 확인하고 ZIP 받기
 
-화면 왼쪽 위 **Apple 메뉴() → 이 Mac에 관하여**를 여세요. ‘칩’에 Apple M2 같은 Apple 칩 이름이 표시되고 macOS 버전이 26 이상이면 [Glint 설치 파일 받기](https://github.com/jaewoo4200/Glint/releases/download/v0.1.0-rc.4/Glint-0.1.0-rc.4-arm64.zip)를 클릭하세요. Intel Mac은 이 버전을 실행할 수 없습니다.
+화면 왼쪽 위 **Apple 메뉴() → 이 Mac에 관하여**를 여세요. ‘칩’에 Apple M2 같은 Apple 칩 이름이 표시되고 macOS 버전이 26 이상이면 [Glint 설치 파일 받기](https://github.com/jaewoo4200/Glint/releases/download/v0.1.0-rc.5/Glint-0.1.0-rc.5-arm64.zip)를 클릭하세요. Intel Mac은 이 버전을 실행할 수 없습니다.
 
 <details>
 <summary>선택 사항 · 받은 ZIP이 게시된 파일과 일치하는지 확인하기</summary>
 
-ZIP을 열기 전에 [SHA256SUMS.txt](https://github.com/jaewoo4200/Glint/releases/download/v0.1.0-rc.4/SHA256SUMS.txt)를 ZIP과 같은 폴더에 받으세요. 파일 이름을 바꾸지 않은 상태에서 해당 폴더의 터미널을 열고 아래 명령을 실행하세요.
+ZIP을 열기 전에 [SHA256SUMS.txt](https://github.com/jaewoo4200/Glint/releases/download/v0.1.0-rc.5/SHA256SUMS.txt)를 ZIP과 같은 폴더에 받으세요. 파일 이름을 바꾸지 않은 상태에서 해당 폴더의 터미널을 열고 아래 명령을 실행하세요.
 
 ```sh
 shasum -a 256 -c SHA256SUMS.txt
@@ -38,10 +38,10 @@ ZIP 이름 옆에 `OK`가 표시되면 게시된 파일과 일치합니다. 일�
 ### 2. 압축을 풀고 응용 프로그램으로 옮기기
 
 1. 화면 아래나 옆에 있는 Dock에서 파란색 웃는 얼굴 **Finder**를 클릭하고 왼쪽 <strong>다운로드(Downloads)</strong>를 여세요.
-2. `Glint-0.1.0-rc.4-arm64.zip`을 두 번 클릭하세요. 이미 **Glint** 아이콘이 보이면 압축이 풀린 상태입니다.
+2. `Glint-0.1.0-rc.5-arm64.zip`을 두 번 클릭하세요. 이미 **Glint** 아이콘이 보이면 압축이 풀린 상태입니다.
 3. 아래 화면처럼 **Glint.app**을 선택한 뒤 마우스로 끌어 왼쪽 **응용 프로그램(Applications)** 폴더에 놓으세요. Mac 설정에 따라 이름이 **Glint**로만 보일 수 있습니다.
 
-아래 예시는 Beta 1 화면입니다. RC 4 아이콘은 파란 화면과 노란 폴더 모양입니다. 이번에 받은 ZIP 이름에는 `rc.4`가 들어갑니다.
+아래 예시는 Beta 1 화면입니다. RC 5 아이콘은 파란 화면과 노란 폴더 모양입니다. 이번에 받은 ZIP 이름에는 `rc.5`가 들어갑니다.
 
 <img src="screens/install/finder.png" width="920" alt="Finder 왼쪽의 Applications와 Downloads, 오른쪽의 ZIP과 그 아래 파란색으로 선택한 Glint.app">
 
@@ -92,18 +92,25 @@ ZIP 이름 옆에 `OK`가 표시되면 게시된 파일과 일치합니다. 일�
 
 화면에 보이는 파일과 용량은 예시 데이터입니다. 휴지통으로 옮긴 파일은 비우기 전까지 저장 공간을 차지합니다.
 
-## RC 4에서 바뀐 점
+## RC 5에서 바뀐 점
 
-**파일이 많은 폴더를 검사할 때** 점검 또는 잡동사니에서 **일시 정지**를 누르고, 작업을 마치면 **계속**을 누르세요. 개발 프로젝트가 많다면 검사 범위에서 **개발 빌드 폴더 제외**를 켜세요. `node_modules`, `.build`, `DerivedData` 등은 건너뜁니다. 같은 실행 세션에서 다시 검사하면 변경되지 않은 파일의 중복 비교 결과를 재사용합니다.
+**RC 4에서 업데이트했다면** 기존 문서 앱 연결도 읽기 전용으로 시작합니다. **자동화**에서 앱별로 실험 기능을 허용해야 저장과 닫기가 작동합니다. 자동 저장은 원본을 바꾸며 Glint에서 되돌릴 수 없습니다. 먼저 복사본으로 확인하세요.
 
-**자동화**는 이제 사이드바에서 열 수 있습니다. 자동 저장, 유휴 문서 닫기, 앱 종료, 파일 자동 분류는 기본적으로 꺼져 있습니다. 먼저 테스트 폴더를 골라 이동 경로를 확인하세요. 자동 저장은 원본에 기록되며 Glint에서 되돌릴 수 없습니다.
+| 기능 | 달라진 점 |
+| --- | --- |
+| 중복 파일과 유사 사진 | 휴지통으로 보내기 직전에 남길 사본을 확인합니다. 사본이 사라졌거나 모든 사본을 포함한 폴더를 선택하면 정리를 보류합니다. |
+| 파일 분류 복원 | **자동화 → 파일 분류**에서 최근 20회 중 원하는 작업을 고르고, 실패한 파일만 다시 복원할 수 있습니다. 중단된 이동을 확인할 수 없으면 자동 분류를 멈춥니다. |
+| 점검과 잡동사니 | 읽지 못한 위치가 있으면 결과에 표시합니다. 변경되지 않은 파일은 앱을 다시 열어도 저장한 해시를 재사용합니다. 탐색 예상 시간은 표본이 충분할 때 표시하며 일시 정지 시간은 뺍니다. |
+| 화면 공유 | 공유 전에 설정에서 **화면 공유 모드**를 켜세요. 검사 중 경로와 정리 기록도 따로 가릴 수 있습니다. AI에 질문을 보내거나 오류를 제보하기 전에 민감한 정보가 있는지 확인하세요. |
+| 메뉴 막대 | 상태 창이 가려지면 측정을 쉬고, 잠자기에서 깨어나거나 모니터가 바뀌면 표시 상태를 다시 확인합니다. 아이콘이 보이지 않으면 앱 메뉴에서 **Mac 상태 열기**를 선택하세요. |
+
+개발 프로젝트가 많다면 검사 범위에서 **개발 빌드 폴더 제외**를 켜세요. `node_modules`, `.build`, `DerivedData` 등을 건너뜁니다.
+
+[빌드 14 소스와 테스트](https://github.com/jaewoo4200/Glint/tree/v0.1.0-rc.5/Glint) · [변경 사항과 검증 범위](Glint/docs/rc5.md) · [자동화와 검사 안내](Glint/docs/automation.md)
+
+아래는 RC 4의 자동화 화면입니다. RC 5에서는 앱별 문서 제어 설정이 추가됐습니다.
 
 <p align="center"><img src="screens/rc4-automation-ko.png" width="660" alt="자동 저장과 파일 분류가 꺼진 RC 4 자동화 개요 화면"></p>
-
-- **복원** · 자동화로 휴지통에 보낸 설치 파일과 캐시도 **정리 기록**에서 복원할 수 있습니다. 분류 중 앱이 종료됐다면 다시 열어 **자동화 → 파일 분류**에서 복구된 이동 정보를 확인하세요. [자동화 동작과 제한](Glint/docs/automation.md)
-- **Mac 상태** · 메뉴 막대에서 CPU·메모리·디스크 사용 추이와 네트워크 전송률을 확인하고 표시할 항목을 고르세요. 아이콘이 보이지 않으면 앱 메뉴에서 **Mac 상태 열기**를 선택하세요.
-- **여유 공간 변화** · 정리 기록에서 이번 달과 측정 시작 이후의 변화를 확인하세요. 점검과 정리 전후에 측정한 값에는 다른 앱의 활동도 반영됩니다. 휴지통에 남은 파일 용량은 따로 표시합니다.
-- **배포와 검증** · [빌드 13의 소스와 테스트](https://github.com/jaewoo4200/Glint/tree/v0.1.0-rc.4/Glint)를 공개합니다. 앱에 [MIT 라이선스](LICENSE)와 [Effi 출처 고지](NOTICE.md)를 포함했습니다.
 
 ## 저장 공간과 정리 설정
 
@@ -128,7 +135,7 @@ ZIP 이름 옆에 `OK`가 표시되면 게시된 파일과 일치합니다. 일�
 
 ## 피드백
 
-[새 이슈](https://github.com/jaewoo4200/Glint/issues/new)에 macOS 버전, Glint 버전, 재현 순서, 기대한 결과와 실제 결과를 알려 주세요. **이슈는 공개됩니다.** 개인 파일명, 경로, 계정 정보, API 키가 보이는 화면이나 로그는 올리지 마세요.
+[새 이슈](https://github.com/jaewoo4200/Glint/issues/new?template=bug_report.yml)에 macOS 버전, Glint 버전, 재현 순서, 기대한 결과와 실제 결과를 알려 주세요. **이슈는 공개됩니다.** 개인 파일명, 경로, 계정 정보, API 키가 보이는 화면이나 로그는 올리지 마세요.
 
 ## 라이선스
 

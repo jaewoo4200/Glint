@@ -102,6 +102,27 @@ public final class ClutterStore {
     public var incompleteOnly = false
     public var focusCommonFolders = false
     public var skipBuildFolders = false
+    private(set) var previousFiles = 0
+    private(set) var previousSeconds = 0.0
+    private(set) var walkRate = 0
+    private(set) var suggestBuildExclusion = false
+    var liveRate: String? {
+        guard !paused, progress?.phase == .walking, walkRate > 0 else { return nil }
+        return L("\(walkRate.formatted())개/초", "\(walkRate.formatted()) files/s")
+    }
+
+    static func forecast(files: Int, previous: Int, duration: Double, elapsed: Double) -> Int? {
+        guard previous >= 2000, duration.isFinite, (2...86400).contains(duration),
+              elapsed.isFinite, elapsed >= 1, elapsed < duration,
+              files >= previous / 10, files < previous else { return nil }
+        let observed = elapsed * Double(previous) / Double(max(files, 1))
+        guard (0.4...1.6).contains(observed / duration) else { return nil }
+        return max(1, Int((0.65 * observed + 0.35 * duration - elapsed).rounded()))
+    }
+    var estimatedWalkSeconds: Int? {
+        guard !paused, let progress, progress.phase == .walking else { return nil }
+        return Self.forecast(files: progress.filesSeen, previous: previousFiles, duration: previousSeconds, elapsed: session.activeSeconds)
+    }
     public private(set) var paused = false
     public private(set) var session = ClutterSession()
     public func togglePause() {
@@ -392,6 +413,11 @@ public final class ClutterStore {
         let control = ClutterSession()
         session = control
         lastScanFocused = focusCommonFolders
+        let profile = "clutter.v5.\(lastScanFocused).\(skipBuildFolders)"
+        previousFiles = defaults.integer(forKey: profile + ".files")
+        previousSeconds = defaults.double(forKey: profile + ".walk")
+        walkRate = 0
+        suggestBuildExclusion = false
         task?.cancel()
         phase = .scanning
         progress = nil
@@ -422,12 +448,25 @@ public final class ClutterStore {
             request.focusCommonFolders = lastScanFocused
             request.skipBuildFolders = skipBuildFolders
             request.session = control
+            var walked = 0
+            var walkSeconds = 0.0
             for await event in services.clutter.scan(request) {
                 if Task.isCancelled { break }
                 switch event {
                 case .progress(let p):
+                    if p.phase == .walking {
+                        walked = p.filesSeen
+                        walkSeconds = control.activeSeconds
+                        if walkSeconds >= 0.5 { walkRate = Int(Double(walked) / walkSeconds) }
+                    }
                     progress = p
                 case .finished(let r):
+                    guard !r.cancelled, session === control else { break }
+                    if walked > 0 {
+                        defaults.set(walked, forKey: profile + ".files")
+                        defaults.set(walkSeconds, forKey: profile + ".walk")
+                    }
+                    suggestBuildExclusion = !request.skipBuildFolders && control.buildFolders >= 3
                     result = r
                     phase = .results
                     progress = nil
@@ -600,7 +639,10 @@ public final class ClutterStore {
         let settled = keys.filter { key in index[key].map { !isArriving($0) } ?? false }
         let wanted = Self.outermost(settled, path: { index[$0]?.candidate.path })
         let candidates = result?.files.filter { wanted.contains($0.id) }.map(\.candidate) ?? []
-        return await services.disposal.plan(candidates, module: .clutter, settings: DisposalSettings(alwaysTrash: true))
+        let snapshot = result
+        var plan = await services.disposal.plan(candidates, module: .clutter, settings: DisposalSettings(alwaysTrash: true))
+        if let snapshot { plan.protectCopies(in: snapshot) }
+        return plan
     }
 
     /// The plan waiting in the confirm sheet; nothing moves until the user confirms it there.
@@ -692,7 +734,7 @@ public final class ClutterStore {
         let token = beginPlanning()
         retryingID = r.id
         Task {
-            let plan = await services.disposal.plan([file.candidate], module: .clutter, settings: DisposalSettings(alwaysTrash: true))
+            let plan = await self.plan(for: [file.id])
             guard endPlanning(token), phase == .done else { return }
             pending = ClutterPendingPlan(plan: plan, merging: true)
         }

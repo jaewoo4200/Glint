@@ -34,13 +34,14 @@ jobs:
           export TMPDIR="$(mktemp -d "$RUNNER_TEMP/tests.XXXXXXXX")/"
           # Build in parallel, then run tests serially so the process timeout
           # checks do not compete with large filesystem and hashing fixtures.
-          GLINT_SCALE=1 swift test -j 4 --no-parallel --scratch-path "$RUNNER_TEMP/glint-tests" \
+          GLINT_SCALE=1 GLINT_CLUTTER_BENCH=1 swift test -j 4 --no-parallel --scratch-path "$RUNNER_TEMP/glint-tests" \
             --skip 'runDropsItemsThatAreNoLongerListed|runDropsSimulatorsThatAreNoLongerListed|liveSimctlListingsReturn|dryRunIsNotRefusedInATestProcess'
       - name: Build and verify an ad hoc RC without publishing
         run: |
           set -euo pipefail
           bash Glint/Tools/release.sh rc
           cd Glint/dist/*-arm64-rc-*
+          python3 ../../Tools/check_release.py "$PWD"
           shasum -a 256 -c SHA256SUMS.txt
           codesign --verify --deep --strict Glint.app
           cmp ../../../LICENSE Glint.app/Contents/Resources/LICENSE

@@ -137,30 +137,37 @@ extension AutomationModel {
         await readFiles(automatic: false)
     }
 
-    func undo() {
-        guard let batch = lastUndo else { return }
+    func undo(batchID: UUID? = nil, only fileID: UUID? = nil) {
+        guard let batch = batchID.map({ id in undoBatches.first { $0.moves.first?.id == id } }) ?? lastUndo,
+              let key = batch.moves.first?.id else { return }
+        let requested = batch.moves.filter { fileID == nil || $0.id == fileID }
+        guard !requested.isEmpty else { return }
         run(automationText("원래 위치로 복원 중", "Restoring original locations")) {
             await self.readApps()
-            guard await self.refreshExclusions(automatic: false), !self.suspended else { return }
-            guard !self.journalBlocked, self.beginMutation() else { return }
+            guard await self.refreshExclusions(automatic: false), !self.suspended,
+                  !self.journalBlocked, self.beginMutation(),
+                  let index = self.undoBatches.firstIndex(where: { $0.moves.first?.id == key }) else { return }
+            self.preferences.autoSort = false
             var result = [MoveResult]()
-            for move in batch.moves {
+            var left = batch.moves
+            for move in requested {
                 guard !self.suspended, await self.refreshExclusions(automatic: false), !self.suspended else { break }
                 guard self.fileAllowed(move.destination), self.fileAllowed(move.source) else { continue }
-                result += await Task.detached(priority: .utility) {
+                guard await self.checkpoint(self.undoBatches, undoing: move.id) else { return }
+                if self.suspended { _ = await self.checkpoint(self.undoBatches); break }
+                let outcome = await Task.detached(priority: .utility) {
                     Organizer().undo([move], root: batch.root)
                 }.value
+                result += outcome
+                if outcome.first?.success == true { left.removeAll { $0.id == move.id } }
+                var batches = self.undoBatches
+                if left.isEmpty { batches.remove(at: index) }
+                else { batches[index] = UndoBatch(root: batch.root, date: batch.date, moves: left) }
+                guard await self.checkpoint(batches) else { return }
+                self.undoBatches = batches
             }
-            let restored = Set(result.filter(\.success).map(\.source))
-            let left = batch.moves.filter { !restored.contains($0.destination) }
-            var batches = self.undoBatches
-            batches.removeLast()
-            if !left.isEmpty { batches.append(UndoBatch(root: batch.root, date: batch.date, moves: left)) }
-            self.undoBatches = batches
-            guard await self.checkpoint(batches) else { return }
-            self.preferences.autoSort = false
-            self.showResults(automationText("분류 취소", "Undo sorting"), success: restored.count, total: batch.moves.count,
-                             error: result.first(where: { !$0.success })?.message, automatic: false)
+            self.showResults(automationText("분류 취소", "Undo sorting"), success: result.filter(\.success).count,
+                             total: requested.count, error: result.first(where: { !$0.success })?.message, automatic: false)
             await self.readFiles()
         }
     }

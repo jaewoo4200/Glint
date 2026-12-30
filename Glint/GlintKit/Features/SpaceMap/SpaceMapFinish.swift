@@ -107,6 +107,9 @@ struct SpaceMapReviewSheet: View {
 /// 옮기는 중: one ring by items done (a real fraction; the ring interpolates its arc), the moved size and the count
 /// rolling as they change, the item in hand (path head-truncated). VoiceOver names the ring as the move it is.
 struct SpaceMapRemovingView: View {
+    @AppStorage("privacy.hidePaths") private var maskPaths = false
+    @AppStorage("privacy.sharing") private var sharing = false
+    private var hidePaths: Bool { maskPaths || sharing }
     @Environment(AppModel.self) private var model
     @Environment(\.glintPalette) private var p
     @GlintA11yState private var a
@@ -135,7 +138,7 @@ struct SpaceMapRemovingView: View {
                     .font(GlintTheme.Typography.titleLarge)
                     .foregroundStyle(p.textPrimary)
                     .padding(.top, GlintTheme.Space.s)
-                Text(progress?.currentPath ?? " ")
+                Text(hidePaths ? L("경로 가림", "Hidden path") : progress?.currentPath ?? " ")
                     .font(GlintTheme.Typography.path)
                     .foregroundStyle(p.textSecondary)
                     .lineLimit(1)

@@ -1,0 +1,25 @@
+name: 오류 제보
+description: 개인정보를 제외하고 Glint 문제를 알려주세요.
+title: "[오류] "
+body:
+  - type: markdown
+    attributes:
+      value: 공개 게시물입니다. 이름, 실제 경로, 문서 내용, 원본 로그, API 키와 개인 파일을 첨부하지 마세요. 데이터 손실 우려가 있으면 재현을 중단하세요.
+  - type: input
+    id: version
+    attributes:
+      label: Glint 버전과 macOS 버전
+      placeholder: Glint 0.1.0 RC 5 (14), macOS 26.x
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 테스트 파일로 재현한 단계, 기대한 결과와 실제 현상
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 선택 사항 · 설정에서 복사한 진단 요약
+      description: 민감한 정보가 없는지 확인한 뒤 붙여 넣어 주세요.

@@ -21,6 +21,91 @@ final class ModelTests: XCTestCase {
     }
 
     @MainActor
+    func testControlIsOptInOnUpgradeAndIndependentForEachApp() throws {
+        var old = Preferences()
+        old.connected = ["a", "b"]
+        old.autoSave = true
+        var prefs = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(old))
+        XCTAssertFalse(prefs.allowsControl("a"))
+        prefs.allowControl(true, for: "a")
+        XCTAssertTrue(prefs.allowsControl("a"))
+        XCTAssertFalse(prefs.allowsControl("b"))
+        prefs.allowControl(false, for: "a")
+        XCTAssertFalse(prefs.allowsControl("a"))
+    }
+
+    @MainActor
+    func testRetryOneItemInOlderBatchAndPreserveNewerBatch() async throws {
+        try await sandbox { model, base, defaults in
+            let journal = base.appending(path: ".journal")
+            model.installRecovery(at: journal)
+            var batches = [UndoBatch]()
+            for i in 0..<2 {
+                for j in 0..<2 {
+                    let file = base.appending(path: "fixture-\(i)-\(j).zip")
+                    try Data(file.lastPathComponent.utf8).write(to: file)
+                    try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-900)], ofItemAtPath: file.path)
+                }
+                let moves = Organizer().move(try Organizer().preview(root: base), root: base)
+                XCTAssertEqual(moves.filter(\.success).count, 2)
+                batches.append(UndoBatch(root: base, date: Date(), moves: moves))
+            }
+            model.undoBatches = batches
+            let first = batches[0].moves[0]
+            let second = batches[0].moves[1]
+            let collision = Data("keep this file".utf8)
+            try collision.write(to: second.source, options: .withoutOverwriting)
+            @MainActor func runUndo() async throws {
+                model.undo(batchID: first.id, only: second.id)
+                for _ in 0..<300 where model.running { try await Task.sleep(for: .milliseconds(10)) }
+                XCTAssertFalse(model.running)
+            }
+            try await runUndo()
+            XCTAssertEqual(try Data(contentsOf: second.source), collision)
+            XCTAssertEqual(model.undoBatches[0].moves.count, 2)
+            try FileManager.default.removeItem(at: second.source)
+            try await runUndo()
+            XCTAssertEqual(try Data(contentsOf: second.source), Data(second.source.lastPathComponent.utf8))
+            let next = AutomationModel(defaults: defaults, loadExclusions: { .empty() })
+            next.installRecovery(at: journal)
+            XCTAssertEqual(next.undoBatches.map { $0.moves.map(\.id) }, [[first.id], batches[1].moves.map(\.id)])
+        }
+    }
+
+    @MainActor
+    func testInterruptedUndoKeepsOnlyOutstandingFiles() async throws {
+        try await sandbox { model, base, defaults in
+            let journal = base.appending(path: ".journal")
+            model.installRecovery(at: journal)
+            for name in ["first.zip", "second.zip"] {
+                let url = base.appending(path: name)
+                try Data(name.utf8).write(to: url)
+                try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-800)], ofItemAtPath: url.path)
+            }
+            let moves = Organizer().move(try Organizer().preview(root: base), root: base)
+            XCTAssertEqual(moves.count, 2)
+            let batch = UndoBatch(root: base, date: Date(), moves: moves)
+            let saved = await model.checkpoint([batch], undoing: moves[0].id)
+            XCTAssertTrue(saved)
+            XCTAssertFalse(try moves[0].undoCompleted(root: base))
+            XCTAssertTrue(try XCTUnwrap(Organizer().undo([moves[0]], root: base).first).success)
+            let next = AutomationModel(defaults: defaults, loadExclusions: { .empty() })
+            next.installRecovery(at: journal)
+            XCTAssertFalse(next.journalBlocked)
+            XCTAssertEqual(next.lastUndo?.moves.map(\.id), [moves[1].id])
+            next.installRecovery(at: journal)
+            XCTAssertEqual(next.lastUndo?.moves.count, 1)
+            try Data("bad".utf8).write(to: journal)
+            next.installRecovery(at: journal)
+            XCTAssertTrue(next.journalBlocked)
+            next.archiveBlockedJournal()
+            XCTAssertFalse(next.journalBlocked)
+            XCTAssertNil(next.lastUndo)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: moves[1].destination.path))
+        }
+    }
+
+    @MainActor
     func testRecoveryAfterRenameAndCorruptJournal() async throws {
         try await sandbox { model, base, defaults in
             let journal = base.appending(path: ".journal")

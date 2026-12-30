@@ -9,6 +9,9 @@ import SwiftUI
 /// Every stage mark reads one store state (`CheckupStore.state(of:)`): the row, the arc's comet and the title move to
 /// the next stage on the same update, the moment the stage before settles.
 struct CheckupScanningView: View {
+    @AppStorage("privacy.hidePaths") private var maskPaths = false
+    @AppStorage("privacy.sharing") private var sharing = false
+    private var hidePaths: Bool { maskPaths || sharing }
     @Environment(AppModel.self) private var model
     @Environment(\.glintPalette) private var p
     @GlintA11yState private var a
@@ -108,14 +111,14 @@ struct CheckupScanningView: View {
                 }
                 .animation(a.reduceMotion ? nil : .easeOut(duration: GlintTheme.Motion.standard), value: title)
                 .padding(.top, GlintTheme.Space.s)
-                Text(CheckupCopy.path(store.currentPath))
+                Text(hidePaths ? L("경로 가림", "Hidden path") : CheckupCopy.path(store.currentPath))
                     .font(GlintTheme.Typography.path)
                     .foregroundStyle(p.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.head)
                     .padding(.top, GlintTheme.Space.s)
                     .accessibilityLabel(L("지금 살펴보는 위치", "Current location"))
-                    .accessibilityValue(store.currentPath ?? "")
+                    .accessibilityValue(hidePaths ? L("경로 가림", "Hidden path") : store.currentPath ?? "")
                 Text(L("아직 아무것도 지우지 않아요. 다 찾은 다음 보여 드릴게요.", "Nothing has been deleted. Results will appear after the scan."))
                     .font(GlintTheme.Typography.body)
                     .foregroundStyle(p.textSecondary)
@@ -191,7 +194,8 @@ struct CheckupScanningView: View {
             case .walking, .done: break
             }
         }
-        return L("파일 \(CheckupCopy.count(store.clutterFilesSeen))개", "\(CheckupCopy.count(store.clutterFilesSeen)) files")
+        let count = L("파일 \(CheckupCopy.count(store.clutterFilesSeen))개", "\(CheckupCopy.count(store.clutterFilesSeen)) files")
+        return count + (model.clutter.liveRate.map { " · " + $0 } ?? "")
     }
 
     /// Shape + words for each stage: done = check + value, active = spinner + "찾는 중 · 0.6 GB", waiting = dashed
