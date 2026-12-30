@@ -32,7 +32,9 @@ jobs:
           export HOME="$(mktemp -d "$RUNNER_TEMP/home.XXXXXXXX")"
           export CFFIXED_USER_HOME="$HOME"
           export TMPDIR="$(mktemp -d "$RUNNER_TEMP/tests.XXXXXXXX")/"
-          GLINT_SCALE=1 swift test -j 4 --scratch-path "$RUNNER_TEMP/glint-tests" \
+          # Build in parallel, then run tests serially so the process timeout
+          # checks do not compete with large filesystem and hashing fixtures.
+          GLINT_SCALE=1 swift test -j 4 --no-parallel --scratch-path "$RUNNER_TEMP/glint-tests" \
             --skip 'runDropsItemsThatAreNoLongerListed|runDropsSimulatorsThatAreNoLongerListed|liveSimctlListingsReturn|dryRunIsNotRefusedInATestProcess'
       - name: Build and verify an ad hoc RC without publishing
         run: |

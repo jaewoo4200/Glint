@@ -18,6 +18,13 @@ RC 4는 빌드 13입니다. 앱의 서명된 리소스에 MIT 라이선스와 Ef
 
 ## 테스트 데이터로 확인하기
 
+릴리스 태그는 배포 당시의 소스를 보존합니다. 테스트하려면 별도 폴더에 아래 명령으로 최신 `main`을 받으세요. RC 4 공개 직후 앱 제거 테스트에서 모의 로그인 항목도 임시 폴더 안에서만 이동하도록 바꿨습니다. 대규모 파일 검사와 시간 제한 검사가 겹치지 않도록 테스트를 순서대로 실행합니다.
+
+```sh
+git clone --branch main --single-branch https://github.com/jaewoo4200/Glint.git Glint-tests
+cd Glint-tests
+```
+
 별도 테스트 계정이나 임시 작업 폴더를 사용하세요. 아래 명령은 로컬 기기나 계정을 조회하는 네 가지 검사를 제외하고 규모 테스트를 포함합니다. 대규모 파일 생성은 임시 공간을 사용합니다.
 
 ```sh
@@ -29,7 +36,7 @@ RC 4는 빌드 13입니다. 앱의 서명된 리소스에 MIT 라이선스와 Ef
   export HOME="$work/home" CFFIXED_USER_HOME="$work/home" TMPDIR="$work/tmp/"
   export CLANG_MODULE_CACHE_PATH="$work/cache" SWIFTPM_MODULECACHE_OVERRIDE="$work/cache"
   export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
-  GLINT_SCALE=1 swift test -j 6 --scratch-path "$work/build" \
+  GLINT_SCALE=1 swift test -j 4 --no-parallel --scratch-path "$work/build" \
     --skip 'runDropsItemsThatAreNoLongerListed|runDropsSimulatorsThatAreNoLongerListed|liveSimctlListingsReturn|dryRunIsNotRefusedInATestProcess'
   printf 'Temporary test directory: %s\n' "$work"
 )
@@ -41,4 +48,4 @@ RC 4는 빌드 13입니다. 앱의 서명된 리소스에 MIT 라이선스와 Ef
 
 Clone the release tag with Git using the commands above. Use an Apple silicon Mac with macOS 26 or newer, full Xcode with Swift 6.2 or later, XcodeGen, Ruby and Python 3. The packaging command writes an ad hoc signed, helper-free ZIP to `Glint/dist`. It does not install the app. The package includes Apple Events support for optional document automation. No Apple account is needed for this build.
 
-The test command uses a temporary home, includes scale fixtures and skips four probes of local system state. Use a disposable test account for integration tests. See [distribution details](Glint/docs/distribution.md) and [credits](NOTICE.md).
+For tests, clone the latest `main` as shown above. Its uninstaller tests move the sample launch agent inside the fixture directory. The test command runs suites serially, uses a temporary home, includes scale fixtures and skips four probes of local system state. Use a disposable test account for integration tests. See [distribution details](Glint/docs/distribution.md) and [credits](NOTICE.md).
